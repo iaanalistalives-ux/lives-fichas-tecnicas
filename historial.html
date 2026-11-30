@@ -800,7 +800,6 @@ td.dif.mal{color:var(--rose);background:#FEF2F2;}
 td.nada{color:#9AA9A4;}
 /* Tallas de corrido (30/11/2026): una tabla con todas las tallas, como la hoja de medidas de la ficha */
 table.tCorr th.gt{background:var(--warm);color:var(--sage-dark);font-size:11.5px;}
-table.tCorr tr.tecFila{display:none;}
 table.tCorr .gi{border-left:2px solid var(--stone);}
 table.tCorr td.esp{background:var(--warm-light);white-space:nowrap;}
 table.tCorr td.esp .pct{display:block;font-size:10px;font-weight:600;color:var(--slate);opacity:.85;}
@@ -809,28 +808,56 @@ table.tCorr td.desc{min-width:130px;}
 table.tCorr th,table.tCorr td{padding:5px 4px;}
 .vTalla{display:none;}
 @media screen and (max-width:700px){ .vTalla{display:block;} .vCorr{display:none;} }
-@media print{
-  .panel.pTabla.salto{break-before:page;page-break-before:always;}
-  .vCorr .tallaTit{display:none!important;}
-  table.tCorr tr.tecFila th span.blq{font-weight:800;color:#0B5A44;}
-  table.tCorr tr.tecFila{display:table-row!important;}
-  table.tCorr tr.tecFila th{text-align:left!important;text-transform:none!important;font-weight:400!important;font-size:9.5px!important;line-height:1.35!important;background:#fff!important;color:#222!important;padding:3px 5px!important;}
-  table.tCorr tr.tecFila th span{display:inline-block;margin-right:12px;white-space:nowrap;}
-  table.tCorr{font-size:var(--f,9.5px)!important;}
-  table.tCorr th,table.tCorr td{padding:2px 2px!important;}
-  table.tCorr th{font-size:calc(var(--f,9.5px)*.86)!important;letter-spacing:0!important;}
-  table.tCorr td.desc{min-width:0!important;font-size:calc(var(--f,9.5px)*.86)!important;}
-  table.tCorr td.dif .pct,table.tCorr td.esp .pct{display:block!important;margin-left:0!important;font-size:calc(var(--f,9.5px)*.82)!important;}
-  table.tCorr td.dif::before{width:calc(var(--f,9.5px)*.95)!important;height:calc(var(--f,9.5px)*.95)!important;margin-right:2px!important;}
-  table.tCorr th.gt{background:#DDE8E4!important;}
-  table.tCorr .gi{border-left:2px solid #555!important;}
-  table.tCorr td.esp{background:#F5F5F5!important;}
-}
+/* Hoja de papel (30/11/2026, pedido de Christian): la impresión se arma por hojas completas (.pg), cada una con el
+   logo, los datos de la auditoría y su número de página. Estas reglas valen igual en pantalla y en papel, porque la
+   hoja se mide fuera de vista antes de repartir las filas: si se cambia un tamaño aquí, el reparto se ajusta solo. */
+.vPapel{display:none;}
+.hojaP{font-family:inherit;color:#111;background:#fff;line-height:1.3;}
+.hojaP .pg{break-after:page;page-break-after:always;}
+.hojaP .pg:last-child{break-after:auto;page-break-after:auto;}
+.hojaP .pMem{display:flex;align-items:center;gap:16px;padding:0 0 6px;border-bottom:2px solid #0E3B36;margin:0 0 7px;}
+.hojaP .pMem img{height:36px;width:auto;}
+.hojaP .pMem .mt{font-size:15px;font-weight:800;color:#0E3B36;letter-spacing:.3px;line-height:1.2;}
+.hojaP .pMem .ms{font-size:12px;color:#444;margin-top:2px;line-height:1.2;}
+.hojaP .pMem .mfec{margin-left:auto;font-size:10.5px;color:#555;text-align:right;line-height:1.3;white-space:nowrap;}
+.hojaP .pMem .mfec b{font-size:12px;color:#0E3B36;}
+.hojaP .pDatos{border:1px solid #999;border-radius:6px;padding:6px 10px 7px;margin:0 0 7px;}
+.hojaP .pDatos .pt{font-size:12px;font-weight:800;color:#0E3B36;margin:0 0 3px;line-height:1.2;}
+.hojaP .pDatos .cab{display:flex;flex-wrap:wrap;gap:3px 26px;font-size:11.5px;line-height:1.25;}
+.hojaP .pDatos .cab div{white-space:nowrap;}
+.hojaP .pDatos .cab div span{color:#555;}
+.hojaP .pDatos .cab div b{color:#111;}
+.hojaP .pRot{font-size:12.5px;font-weight:800;color:#0B5A44;margin:0 0 4px;line-height:1.2;}
+.hojaP .pBl{margin:0 0 9px;}
+.hojaP table.tCorr{width:100%;min-width:0!important;border-collapse:collapse;font-size:var(--f,10px)!important;}
+.hojaP table.tCorr th,.hojaP table.tCorr td{padding:2px 3px!important;border:1px solid #999!important;line-height:1.15!important;text-align:center;color:#111;}
+.hojaP table.tCorr th{font-size:calc(var(--f,10px)*.86)!important;letter-spacing:0!important;text-transform:uppercase;background:#EEE!important;color:#333!important;}
+.hojaP table.tCorr th.gt{background:#DDE8E4!important;color:#0B5A44!important;}
+.hojaP table.tCorr .gi{border-left:2px solid #555!important;}
+.hojaP table.tCorr td.cod{width:auto!important;font-weight:800;background:#F5F5F5!important;padding:2px 5px!important;}
+.hojaP table.tCorr td.desc{min-width:40mm!important;font-size:calc(var(--f,10px)*.9)!important;text-align:left;color:#333!important;}
+.hojaP table.tCorr td.tol{color:#333!important;}
+.hojaP table.tCorr td.esp{background:#F5F5F5!important;font-weight:700;white-space:nowrap;}
+.hojaP table.tCorr td.dif{white-space:nowrap;font-weight:800;}
+.hojaP table.tCorr td.dif,.hojaP table.tCorr td.nada{min-width:calc(var(--f,10px)*3.7);}
+.hojaP table.tCorr td.esp{min-width:calc(var(--f,10px)*3.2);}
+.hojaP table.tCorr.fijo{table-layout:fixed;}
+.hojaP table.tCorr.fijo td.dif,.hojaP table.tCorr.fijo td.nada,.hojaP table.tCorr.fijo td.esp,.hojaP table.tCorr.fijo td.desc{min-width:0!important;}
+.hojaP table.tCorr td.dif.ok{color:#0F7A5A!important;background:#fff!important;}
+.hojaP table.tCorr td.dif.mal{color:#B00!important;background:#FFE4E4!important;}
+.hojaP table.tCorr td.nada{color:#9AA9A4!important;}
+.hojaP table.tCorr td.dif .pct,.hojaP table.tCorr td.esp .pct{display:block!important;margin-left:0!important;font-size:calc(var(--f,10px)*.82)!important;font-weight:600;opacity:.9;}
+.hojaP table.tCorr td.dif::before{width:calc(var(--f,10px)*.95)!important;height:calc(var(--f,10px)*.95)!important;margin-right:2px!important;vertical-align:-1.5px!important;}
+.hojaP table.tCorr td.dif.ex::before{width:calc(var(--f,10px)*1.1)!important;height:calc(var(--f,10px)*1.1)!important;margin-right:0!important;}
+.hojaP .pFin{margin:0;}
+.hojaP .pFin .leyenda{font-size:9.5px!important;line-height:1.3;color:#444;margin:0!important;}
+.hojaP .pFin .pObs{border:1px solid #999;border-radius:6px;padding:6px 10px;margin:6px 0 0;font-size:11px;white-space:pre-wrap;}
+.hojaP .pFin .pObs b{display:block;margin-bottom:2px;color:#0E3B36;}
 /* Marca al costado de cada medida (30/11/2026, pedido de Christian): check verde = dentro de tolerancia, X roja = fuera */
 td.dif.ok::before,td.dif.mal::before,td.vs small.ok::before,td.vs small.mal::before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:center/contain no-repeat;}
 td.vs small.ok::before,td.vs small.mal::before{width:11px;height:11px;margin-right:3px;vertical-align:-2px;}
 td.dif.ex::before{width:17px;height:17px;margin-right:0;}
-@media print{ td.dif.ex::before{width:10px!important;height:10px!important;margin-right:0!important;} table.tCorr td.dif.ex::before{width:calc(var(--f,9.5px)*1.1)!important;height:calc(var(--f,9.5px)*1.1)!important;margin-right:0!important;} }
+@media print{ td.dif.ex::before{width:10px!important;height:10px!important;margin-right:0!important;} }
 td.dif.ok::before,td.vs small.ok::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%2316A34A'/%3E%3Cpath d='M5.6 10.4l3 3 5.8-6.4' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");}
 td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23DC2626'/%3E%3Cpath d='M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");}
 @media print{ td.dif.ok::before,td.dif.mal::before{width:10px;height:10px;margin-right:3px;vertical-align:-1px;} td.vs small.ok::before,td.vs small.mal::before{width:8px;height:8px;} }
@@ -1312,7 +1339,7 @@ function verComparativo(id){
 }
 function modoVs(md){ VS_MODO=md; pintarComparativo(); }
 function pintarComparativo(){
-  pagHoja(false);
+  PAPEL_ARMAR=null; pagHoja(false);
   var A=VS_DAT.a, D=VS_DAT.d;
   UNID=(D.unidad==='cm')?'cm':'pulg';
   var fac=(A.unidad===D.unidad)?1:(D.unidad==='cm'?2.54:1/2.54);   /* todo en la unidad de la prueba después */
@@ -1559,7 +1586,7 @@ function pintarDetalle(m){
   var tallas=Object.keys(porTalla);
 
   if(!tallas.length){
-    pagHoja(false);
+    PAPEL_ARMAR=null; pagHoja(false);
     h+='<div class="vacio">Esta auditoría no tiene medidas registradas.</div>'+hObs;
     document.getElementById('dCuerpo').innerHTML=h;
     return;
@@ -1618,9 +1645,8 @@ function pintarDetalle(m){
   h+='</div><div class="vCorr">';
   /* Todas las tallas de corrido (30/11/2026, pedido de Christian: como la hoja de medidas de la ficha).
      Una sola tabla: los puntos en filas y, por cada talla, su medida de ficha y sus prendas, una al lado
-     de la otra. Se imprime en horizontal; las hojas de corte (códigos sin descripción) en vertical.
-     Si las columnas no entran en la hoja, la tabla se parte en bloques de tallas (nunca se separan las
-     prendas de una talla). */
+     de la otra. Si las columnas no entran, la tabla se parte en bloques de tallas (nunca se separan las
+     prendas de una talla). En pantalla (.vCorr) va de corrido; el papel se arma aparte por hojas (.vPapel). */
   var esCorte = String(m.etapa||'').toUpperCase()==='CORTE';
   var inf={};
   tallas.forEach(function(t){
@@ -1635,126 +1661,231 @@ function pintarDetalle(m){
   var orden = puntos.map(function(p){ return p.cod; });   /* todos los puntos de la ficha, también los que no se midieron (30/11/2026): salen con rayita */
   medidos.forEach(function(c){ if(orden.indexOf(c)<0) orden.push(c); });
   var hayDesc = orden.some(function(c){ return descDe[c] && descDe[c].length>3; });
-  pagHoja(esCorte?'v':true);
+  var pesoTotal=0; tallas.forEach(function(t){ pesoTotal+=inf[t].peso; });
 
-  // bloques de tallas según lo que entra en la hoja (una columna de prenda = 1; la de ficha = 1,2)
-  var cap = !esCorte ? (hayDesc?22:27) : (hayDesc?11:16);   /* 30/11/2026: bloques más chicos para no achicar la letra */
-  var total=0; tallas.forEach(function(t){ total+=inf[t].peso; });
-  var nb=Math.max(1,Math.ceil(total/cap)), meta=total/nb, bloques=[], cur=[], curW=0;
-  tallas.forEach(function(t){
-    var w=inf[t].peso;
-    if(cur.length && (curW+w>cap || (bloques.length<nb-1 && curW+w/2>meta))){ bloques.push(cur); cur=[]; curW=0; }
-    cur.push(t); curW+=w;
-  });
-  if(cur.length) bloques.push(cur);
-
-  /* Letra de la hoja impresa según el espacio (30/11/2026, pedido de Christian: que no se vea chiquito ni
-     apretado, también para el cliente). Por ancho: la letra más grande que entra con las columnas del bloque
-     más ancho. Por alto: solo se baja (nunca de 9,5 px) si con eso la hoja ocupa menos páginas. */
-  var pesoMax=0; bloques.forEach(function(bl){ var w=0; bl.forEach(function(t){ w+=inf[t].peso; }); if(w>pesoMax) pesoMax=w; });
-  var rel=pesoMax/cap, fAncho = rel<=0.55?11 : rel<=0.73?10.5 : rel<=0.87?10 : 9.5;
-  var filas2=bloques.map(function(bl){ return orden.map(function(cod){
-    var tol=+tolDe[cod]||0;
-    return bl.some(function(t){
-      var esp=espDe[cod]?+espDe[cod][t]:0;
-      if(tol>0 && esp>0) return true;
-      return porTalla[t].some(function(x){ return x.cod===cod && x.difTxt && x.difTxt!=='—' && x.dif!=null; });
+  // bloques de tallas según un tope de columnas (una columna de prenda = 1; la de ficha = 1,2)
+  function bloquesDe(cap){
+    var nb=Math.max(1,Math.ceil(pesoTotal/cap)), meta=pesoTotal/nb, bs=[], cur=[], curW=0;
+    tallas.forEach(function(t){
+      var w=inf[t].peso;
+      if(cur.length && (curW+w>cap || (bs.length<nb-1 && curW+w/2>meta))){ bs.push(cur); cur=[]; curW=0; }
+      cur.push(t); curW+=w;
     });
-  }); });
-  /* Estima las hojas con una letra dada. Un bloque que no entra en lo que queda de la hoja pero sí en una
-     hoja entera empieza en hoja nueva (saltos), para que no quede partido. */
-  function paginas(f, saltos){
-    /* alturas medidas en la hoja impresa (30/11/2026): hoja útil 729 px en horizontal y 1050 en vertical */
-    var H=(esCorte?1050:729)-6, varios=bloques.length>1, pag=1;
-    var cab=2.4*f+10.2+34, dosL=2.1*f+5.1, unaL=1.2*f+6.5, tit=0;   /* el rótulo del bloque va dentro de la cabecera */
-    var y=58;   /* membrete */
-    filas2.forEach(function(fl, i){
-      var filasH=0; fl.forEach(function(dos){ filasH+=dos?dosL:unaL; });
-      var hb=tit+cab+filasH+12;
-      var salta = i>0 && y+10+hb>H && hb<=H;
-      if(salta){ pag++; y=0; } else if(i>0) y+=10;
-      if(saltos) saltos[i]=salta;
-      y+=tit+cab;
-      fl.forEach(function(dos){ var hf=dos?dosL:unaL; if(y+hf>H){ pag++; y=cab; } y+=hf; });
-      y+=12;
-    });
-    if(y+(esCorte?57:41)>H) pag++;
-    return pag;
+    if(cur.length) bs.push(cur);
+    return bs;
   }
-  var fLetra=fAncho, pMin=paginas(9.5);
-  while(fLetra>9.5 && paginas(fLetra)>pMin) fLetra-=0.5;
-  var saltos=[]; paginas(fLetra, saltos);
-
-  /* Datos de la auditoría dentro del encabezado de la tabla: así se repiten solos arriba de cada hoja impresa
-     (30/11/2026, pedido de Christian). En pantalla no se ven; ahí está el panel «Datos de la auditoría». */
-  var tecTxt=[['Estilo',m.estilo],['Grupo',m.grupo],['Cliente',m.cliente],['Color',m.color],['Combo',m.combo],['Etapa',etapaTxt(m)],
-              ['Versión',m.version],['Auditora',m.auditora],['Taller',m.taller],['Fecha',m.fecha],['Resultado',m.resultado],
-              ['Medidas realizadas',nMed],['Fuera de tolerancia',txFue]]
-    .filter(function(x){ return x[1]!=null && String(x[1]).trim()!=='' ; })
-    .map(function(x){ return '<span>'+x[0]+': <b>'+escTxt(String(x[1]))+'</b></span>'; }).join(' ');
-  bloques.forEach(function(bl, iBl){
-    var rotBl = bloques.length>1 ? (bl.length>1?'Tallas '+escTxt(bl[0])+' a '+escTxt(bl[bl.length-1]):'Talla '+escTxt(bl[0])) : '';
-    if(rotBl) h+='<div class="tallaTit">'+rotBl+'</div>';   /* en papel el rótulo va dentro del encabezado que se repite */
-    h+='<div class="panel pTabla'+(saltos[iBl]?' salto':'')+'" style="padding:12px 14px;"><div class="tw"><table class="tCorr" style="--f:'+fLetra+'px;"><thead><tr class="tecFila"><th colspan="'+(2+(hayDesc?1:0)+bl.reduce(function(a,t){ return a+inf[t].prendas.length+1; },0))+'">'+(rotBl?'<span class="blq">'+rotBl+'</span> ':'')+tecTxt+'</th></tr><tr>'+
-       '<th rowspan="2">Cód.</th>'+(hayDesc?'<th rowspan="2" style="text-align:left;">Descripción</th>':'')+'<th rowspan="2">Tol. ±</th>'+
+  function rotulo(bl){ return bl.length>1?'Tallas '+escTxt(bl[0])+' a '+escTxt(bl[bl.length-1]):'Talla '+escTxt(bl[0]); }
+  function cabTabla(bl){
+    return '<thead><tr><th rowspan="2">Cód.</th>'+(hayDesc?'<th rowspan="2" style="text-align:left;">Descripción</th>':'')+'<th rowspan="2">Tol. ±</th>'+
        bl.map(function(t){ return '<th class="gt gi" colspan="'+(inf[t].prendas.length+1)+'">Talla '+escTxt(t)+'</th>'; }).join('')+
        '</tr><tr>'+
        bl.map(function(t){ return '<th class="gi">Ficha</th>'+inf[t].prendas.map(function(p){ return '<th>P'+p+'</th>'; }).join(''); }).join('')+
-       '</tr></thead><tbody>';
-    orden.forEach(function(cod){
-      var tol = tolDe[cod];
-      h+='<tr><td class="cod">'+escTxt(cod)+'</td>';
-      if(hayDesc) h+='<td class="desc">'+escTxt(descDe[cod]||'')+'</td>';
-      h+='<td class="tol">'+fmtMed(tol)+'</td>';
-      bl.forEach(function(t){
-        var dets=porTalla[t].filter(function(x){ return x.cod===cod; });
-        var esp = espDe[cod] ? espDe[cod][t] : null;
-        if((esp==null||esp==='') && dets[0] && dets[0].esp!=null && !isNaN(dets[0].esp)) esp=+dets[0].esp;
-        h+='<td class="esp gi">'+(esp==null||esp===''?'':fmtMed(esp))+((tol>0&&esp>0)?'<span class="pct">±'+(Math.round(tol/esp*1000)/10).toFixed(1)+'%</span>':'')+'</td>';
-        inf[t].prendas.forEach(function(p){
-          var d=dets.filter(function(x){ return x.prenda===p; })[0];
-          if(!d){ h+='<td class="nada" title="No se midió">—</td>'; return; }
-          var txt = (d.difTxt && d.difTxt!=='—') ? d.difTxt : '—';
-          var base=(d.esp!=null&&!isNaN(d.esp))?+d.esp:esp;   /* esperado de la ficha, mismo en pulgadas o cm */
-          var pct='';
-          if(txt!=='—' && d.dif!=null && base>0){
-            var pp=Math.round(d.dif/base*1000)/10;
-            pct='<span class="pct">'+(pp>0?'+':pp<0?'−':'')+Math.abs(pp).toFixed(1)+'%</span>';
-          }
-          var ex=(txt==='—' && d.ok);   /* medida exacta (OK en el formulario): solo el check verde, sin rayita (30/11/2026) */
-          h+='<td class="dif '+(d.ok?'ok':'mal')+(ex?' ex':'')+'" title="Medida real: '+fmtMed(d.real)+'">'+(ex?'':txt)+pct+'</td>';
-        });
+       '</tr></thead>';
+  }
+  function filaTabla(bl, cod){
+    var tol = tolDe[cod];
+    var f='<tr><td class="cod">'+escTxt(cod)+'</td>';
+    if(hayDesc) f+='<td class="desc">'+escTxt(descDe[cod]||'')+'</td>';
+    f+='<td class="tol">'+fmtMed(tol)+'</td>';
+    bl.forEach(function(t){
+      var dets=porTalla[t].filter(function(x){ return x.cod===cod; });
+      var esp = espDe[cod] ? espDe[cod][t] : null;
+      if((esp==null||esp==='') && dets[0] && dets[0].esp!=null && !isNaN(dets[0].esp)) esp=+dets[0].esp;
+      f+='<td class="esp gi">'+(esp==null||esp===''?'':fmtMed(esp))+((tol>0&&esp>0)?'<span class="pct">±'+(Math.round(tol/esp*1000)/10).toFixed(1)+'%</span>':'')+'</td>';
+      inf[t].prendas.forEach(function(p){
+        var d=dets.filter(function(x){ return x.prenda===p; })[0];
+        if(!d){ f+='<td class="nada" title="No se midió">—</td>'; return; }
+        var txt = (d.difTxt && d.difTxt!=='—') ? d.difTxt : '—';
+        var base=(d.esp!=null&&!isNaN(d.esp))?+d.esp:esp;   /* esperado de la ficha, mismo en pulgadas o cm */
+        var pct='';
+        if(txt!=='—' && d.dif!=null && base>0){
+          var pp=Math.round(d.dif/base*1000)/10;
+          pct='<span class="pct">'+(pp>0?'+':pp<0?'−':'')+Math.abs(pp).toFixed(1)+'%</span>';
+        }
+        var ex=(txt==='—' && d.ok);   /* medida exacta (OK en el formulario): solo el check verde, sin rayita (30/11/2026) */
+        f+='<td class="dif '+(d.ok?'ok':'mal')+(ex?' ex':'')+'" title="Medida real: '+fmtMed(d.real)+'">'+(ex?'':txt)+pct+'</td>';
       });
-      h+='</tr>';
     });
-    h+='</tbody></table></div></div>';
-  });
-  h+='<div class="leyenda">P1, P2… son las prendas medidas de cada talla. Se muestra la <b>diferencia</b> respecto a la medida de ficha. '+
+    return f+'</tr>';
+  }
+  var leyTxt='P1, P2… son las prendas medidas de cada talla. Se muestra la <b>diferencia</b> respecto a la medida de ficha. '+
      'El check verde solo es medida exacta (OK); con un número al costado, dentro de tolerancia. X roja: se pasó de tolerancia. «—» es un punto que no se midió. '+
-     'El porcentaje es la diferencia sobre la medida de ficha (bajo la ficha, la tolerancia en porcentaje).'+
-     '<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div>';
+     'El porcentaje es la diferencia sobre la medida de ficha (bajo la ficha, la tolerancia en porcentaje).';
+
+  // pantalla de PC: de corrido
+  var bloquesPant=bloquesDe(hayDesc?22:27);
+  bloquesPant.forEach(function(bl){
+    if(bloquesPant.length>1) h+='<div class="tallaTit">'+rotulo(bl)+'</div>';
+    h+='<div class="panel pTabla" style="padding:12px 14px;"><div class="tw"><table class="tCorr">'+cabTabla(bl)+'<tbody>'+
+       orden.map(function(cod){ return filaTabla(bl,cod); }).join('')+'</tbody></table></div></div>';
+  });
+  h+='<div class="leyenda">'+leyTxt+'<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div>';
   h+='</div>';
   h+=hObs;
 
   document.getElementById('dCuerpo').innerHTML=h;
-  document.getElementById('mSub').textContent =
-    'Estilo '+m.estilo+'  ·  '+(m.grupo||'')+'  ·  '+(m.cliente||'')+'  ·  '+
+  var subTxt='Estilo '+m.estilo+'  ·  '+(m.grupo||'')+'  ·  '+(m.cliente||'')+'  ·  '+
     etapaTxt(m)+(m.combo?'  ·  '+m.combo:'')+'  ·  Resultado: '+(m.resultado||'—');
+  document.getElementById('mSub').textContent = subTxt;
   document.getElementById('mFec').innerHTML =
     'Auditoría: '+m.fecha+'<br>Impreso: '+new Date().toLocaleString('es-PE');
+
+  /* ===== Hoja de papel (30/11/2026, pedido de Christian) =====
+     La impresión se arma por hojas completas: cada hoja lleva el logo, los datos de la auditoría en su panel y
+     «Pág. N de M». Las tablas no se parten por la mitad: un bloque entra entero en la hoja o, si tiene más filas
+     que una hoja, sus filas se reparten parejo entre las hojas que necesita. La letra es la más grande (11 a
+     9,5 px) que no agrega hojas. Todo se MIDE de verdad fuera de vista con el mismo ancho del papel. */
+  var datosHtml = dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+dato('Color',m.color)+
+    dato('Combo de ficha',m.combo||'—')+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
+    dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+dato('Resultado',m.resultado)+
+    dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue);
+  var obsTxt = (esVapor(m) && String(m.obs||'').trim()) ? '<div class="pObs"><b>Comentario de la prueba de vapor</b>'+escTxt(m.obs)+'</div>' : '';
+  PAPEL_ARMAR=function(){
+    var cont=document.getElementById('dCuerpo'); if(!cont) return;
+    var viejo=cont.querySelector('.vPapel'); if(viejo) viejo.parentNode.removeChild(viejo);
+    var logoEl=document.querySelector('#membrete img'), logo=logoEl?logoEl.src:'';
+    var impreso=new Date().toLocaleString('es-PE');
+    function cabPag(i,n){
+      return '<div class="pMem">'+(logo?'<img src="'+logo+'" alt="LIVES">':'')+
+        '<div><div class="mt">CONTROL DE MEDIDAS — AUDITORÍA DE CALIDAD</div><div class="ms">'+escTxt(subTxt)+'</div></div>'+
+        '<div class="mfec"><b>Pág. '+i+' de '+n+'</b><br>Auditoría: '+escTxt(String(m.fecha||''))+'<br>Impreso: '+impreso+'</div></div>'+
+        '<div class="pDatos"><div class="pt">Datos de la auditoría</div><div class="cab">'+datosHtml+'</div></div>';
+    }
+    var finHtml='<div class="pFin"><div class="leyenda">'+leyTxt+'</div>'+obsTxt+'</div>';
+    function alto(e){ return e?e.getBoundingClientRect().height:0; }
+    // bloques de tallas parejos por cantidad de bloques
+    function bloquesN(nb){
+      var meta=pesoTotal/nb, bs=[], cur=[], curW=0;
+      tallas.forEach(function(t){
+        var w=inf[t].peso;
+        if(cur.length && bs.length<nb-1 && curW+w/2>meta){ bs.push(cur); cur=[]; curW=0; }
+        cur.push(t); curW+=w;
+      });
+      if(cur.length) bs.push(cur);
+      return bs;
+    }
+    var mm=96/25.4, SEP=9;
+    /* Prueba una orientación: para 1, 2, 3… bloques de tallas y cada letra, mide y reparte. Devuelve las opciones
+       que entran de ancho. */
+    function opciones(vertical){
+      var H=(vertical?279:194)*mm-8, res=[];
+      var med=document.createElement('div');
+      med.className='hojaP '+(vertical?'pv':'ph');
+      med.style.cssText='position:absolute;left:-30000px;top:0;visibility:hidden;width:'+(vertical?192:281)+'mm;';
+      document.body.appendChild(med);
+      function medir(bls, f){
+        med.innerHTML=cabPag(8,8)+bls.map(function(bl){
+          return '<div class="pBl"><div class="pRot">'+rotulo(bl)+' · Puntos X a X</div><table class="tCorr" style="--f:'+f+'px;">'+cabTabla(bl)+'<tbody>'+
+                 orden.map(function(cod){ return filaTabla(bl,cod); }).join('')+'</tbody></table></div>';
+        }).join('')+finHtml;
+        var prim=med.querySelector('.pBl'), M={hCab:prim.getBoundingClientRect().top-med.getBoundingClientRect().top, bl:[], desborda:false};
+        [].forEach.call(med.querySelectorAll('.pBl'),function(b){
+          var t=b.querySelector('table');
+          if(t.scrollWidth>med.clientWidth+1) M.desborda=true;
+          var f0=t.tBodies[0].rows[0];
+          M.bl.push({hRot:alto(b.querySelector('.pRot'))+4, hHead:alto(t.tHead), filas:[].map.call(t.tBodies[0].rows,alto),
+                     cols:f0?[].map.call(f0.cells,function(c){ return c.getBoundingClientRect().width; }):[]});
+        });
+        M.hFin=alto(med.querySelector('.pFin'))+4;
+        return M;
+      }
+      /* reparte: devuelve las hojas; cada hoja es una lista de piezas {b, de, a} (filas de..a-1 del bloque b).
+         conFin=true lleva la leyenda pegada a la última fila; si no, la leyenda se acomoda después donde entre. */
+      function repartir(M, conFin){
+        var hojas=[], cur=[], y=M.hCab, nB=M.bl.length, partidos=0;
+        function cerrar(){ cur.usado=y; hojas.push(cur); cur=[]; y=M.hCab; }
+        M.bl.forEach(function(B,b){
+          var fl=B.filas.slice(), ultimo=(b===nB-1);
+          if(ultimo && conFin) fl.push(M.hFin);
+          var n=fl.length, cabB=B.hRot+B.hHead+SEP, tot=cabB; fl.forEach(function(x){ tot+=x; });
+          function pieza(de,a){ return {b:b, de:de, a:Math.min(a,B.filas.length), fin:conFin&&ultimo&&a===n}; }
+          if(y+tot<=H){ cur.push(pieza(0,n)); y+=tot; return; }          // entra en lo que queda de la hoja
+          if(cur.length) cerrar();
+          if(y+tot<=H){ cur.push(pieza(0,n)); y+=tot; return; }          // entra entero en una hoja nueva
+          partidos++;
+          var disp=H-M.hCab-cabB;                                         // no entra: se reparte en varias hojas
+          var cortes=[], i=0;
+          while(i<n){ var s=0, j=i; while(j<n && (s+fl[j]<=disp || j===i)){ s+=fl[j]; j++; } cortes.push([i,j]); i=j; }
+          var k=cortes.length, par=[], q=Math.ceil(n/k), ok=true;       // parejo, si cada parte entra
+          for(i=0;i<n;i+=q){ var a2=Math.min(n,i+q), s2=0; for(var z=i;z<a2;z++) s2+=fl[z]; if(s2>disp) ok=false; par.push([i,a2]); }
+          if(ok && par.length===k) cortes=par;
+          cortes.forEach(function(c,ix){
+            cur.push(pieza(c[0],c[1]));
+            y=M.hCab+cabB; for(var z=c[0];z<c[1];z++) y+=fl[z];
+            if(ix<cortes.length-1) cerrar();
+          });
+        });
+        if(cur.length) cerrar();
+        hojas.partidos=partidos;
+        if(!conFin){                                                      // la leyenda, donde entre: primero la última hoja
+          var puesta=false;
+          for(var ih=hojas.length-1; ih>=0 && !puesta; ih--){
+            if(hojas[ih].usado+M.hFin<=H){ hojas[ih].fin=true; puesta=true; }
+          }
+          if(!puesta) return repartir(M, true);
+        }
+        return hojas;
+      }
+      var maxB=Math.min(tallas.length, Math.ceil(pesoTotal/(vertical?(hayDesc?11:16):(hayDesc?22:27)))+1);
+      for(var nb=1; nb<=maxB; nb++){
+        var bls=bloquesN(nb);
+        if(bls.length!==nb) continue;
+        [9.5,10,10.5,11].some(function(f){
+          var M=medir(bls,f);
+          if(M.desborda) return true;                       // si no entra con esta letra, tampoco con una mayor
+          var hj=repartir(M, false);
+          res.push({vertical:vertical, bls:bls, f:f, hojas:hj, cols:M.bl.map(function(B){ return B.cols; })});
+          return false;
+        });
+      }
+      document.body.removeChild(med);
+      return res;
+    }
+    /* Se elige la opción con menos hojas, cuidando la letra: la letra chica «cuesta» (9,5 px vale como una hoja
+       más), y un bloque partido entre hojas también cuesta un poco. A igual puntaje, la letra más grande. */
+    var CASTIGO={'11':0, '10.5':0.15, '10':0.35, '9.5':1};
+    var todas=opciones(false);
+    if(esCorte) todas=todas.concat(opciones(true));
+    todas.forEach(function(o){ o.puntaje=o.hojas.length+CASTIGO[String(o.f)]+0.2*o.hojas.partidos; });
+    todas.sort(function(x,y){ return (x.puntaje-y.puntaje) || (y.f-x.f) || (x.bls.length-y.bls.length); });
+    var mejor=todas[0];
+    if(!mejor) throw new Error('sin opción de hoja');
+    var bls=mejor.bls, vertical=mejor.vertical;
+    var nH=mejor.hojas.length, hp='';
+    mejor.hojas.forEach(function(hoja,ih){
+      hp+='<div class="pg">'+cabPag(ih+1,nH);
+      hoja.forEach(function(pz){
+        var bl=bls[pz.b], cods=orden.slice(pz.de,pz.a), partido=(pz.de>0 || pz.a<orden.length);
+        if(cods.length){
+          var rot=(bls.length>1?rotulo(bl):'')+(partido?(bls.length>1?' · ':'')+'Puntos '+escTxt(cods[0])+' a '+escTxt(cods[cods.length-1]):'');
+          var cw=mejor.cols[pz.b]||[], tw=0; cw.forEach(function(w){ tw+=w; });
+          var colg=tw?'<colgroup>'+cw.map(function(w){ return '<col style="width:'+(w/tw*100).toFixed(3)+'%">'; }).join('')+'</colgroup>':'';
+          hp+='<div class="pBl">'+(rot?'<div class="pRot">'+rot+'</div>':'')+'<table class="tCorr'+(colg?' fijo':'')+'" style="--f:'+mejor.f+'px;">'+colg+cabTabla(bl)+'<tbody>'+
+              cods.map(function(cod){ return filaTabla(bl,cod); }).join('')+'</tbody></table></div>';
+        }
+        if(pz.fin) hp+=finHtml;
+      });
+      if(hoja.fin) hp+=finHtml;
+      hp+='</div>';
+    });
+    var vp=document.createElement('div'); vp.className='vPapel hojaP '+(vertical?'pv':'ph'); vp.innerHTML=hp;
+    cont.appendChild(vp);
+    pagHoja(vertical?'v':'h');
+    return {hojas:nH, letra:mejor.f, vertical:vertical, bloques:bls.length};
+  };
+  try{ PAPEL_INFO=PAPEL_ARMAR(); }catch(e){ PAPEL_ARMAR=null; pagHoja(false); }
 }
-/* Orientación de la hoja impresa: horizontal para la tabla de tallas de corrido; vertical en corte y en el comparativo */
-function pagHoja(horizontal){
+var PAPEL_ARMAR=null, PAPEL_INFO=null;
+/* justo antes de imprimir se vuelve a armar, por si la letra de la página terminó de cargar después */
+window.addEventListener('beforeprint', function(){ if(PAPEL_ARMAR && document.querySelector('#dCuerpo .vCorr')){ try{ PAPEL_INFO=PAPEL_ARMAR(); }catch(e){} } });
+/* Impresión de la hoja de medidas: 'h' horizontal, 'v' vertical (corte); solo se imprimen las hojas armadas (.vPapel).
+   Sin valor, queda la impresión de siempre (comparativo antes vs después). */
+function pagHoja(modo){
   var st=document.getElementById('pagHoja');
   if(!st){ st=document.createElement('style'); st.id='pagHoja'; document.head.appendChild(st); }
-  /* la hoja de corrido va compacta para que entre en una hoja; '' deja la impresión de siempre (comparativo) */
-  var comp='#det .panel{padding:5px 9px!important;margin-bottom:6px!important;} #det .panel .pt{font-size:10px!important;margin-bottom:2px!important;} '+
-           '#det .cab{gap:1px 10px!important;font-size:9.5px!important;} #membrete{margin-bottom:6px!important;padding-bottom:4px!important;} '+
-           'table.tCorr td{line-height:1.15!important;} .leyenda{margin-top:2px!important;} #det .panDatos{display:none!important;} ';
-  var pag='@top-right{ content:"Pág. " counter(page) " de " counter(pages); font:600 8.5px Arial,sans-serif; color:#444; } ';
-  st.textContent = horizontal===true  ? '@media print{ @page{ size:A4 landscape; margin:9mm 8mm 8mm; '+pag+'} '+comp+'#det .cab{grid-template-columns:repeat(6,1fr)!important;} }'
-                 : horizontal==='v'   ? '@media print{ @page{ size:A4 portrait; margin:10mm 9mm 9mm; '+pag+'} '+comp+'#det .cab{grid-template-columns:repeat(4,1fr)!important;} }'
-                 : '';
+  if(modo!=='h' && modo!=='v'){ st.textContent=''; return; }
+  st.textContent='@media print{ @page{ size:A4 '+(modo==='v'?'portrait; margin:9mm;':'landscape; margin:8mm;')+' } '+
+    '#membrete{display:none!important;} #dCuerpo>*{display:none!important;} #dCuerpo>.vPapel{display:block!important;} }';
 }
 function imprimir(){ window.print(); }
 
