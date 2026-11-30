@@ -842,6 +842,37 @@ html[data-tema="oscuro"] table.pT td{border-color:#2A3D38!important;color:#E3ECE
 html[data-tema="oscuro"] table.pT th{border-color:#2A3D38!important;background:#0B5E46!important;color:#fff!important}
 html[data-tema="oscuro"] table.pT tr.fi td,html[data-tema="oscuro"] table.pT tr.to td{background:#173A33!important}
 html[data-tema="oscuro"] table.pT td.g small{color:#9DB3AC!important}
+/* Mis consultas (30/11/2026, pedido de Christian): la persona guarda a propósito la consulta que quiere volver a ver */
+.btn.ghost:disabled{opacity:.5;cursor:default;}
+#misPanel{display:none;margin-top:12px;border:1px solid var(--warm);border-radius:8px;background:var(--warm-light);padding:8px;}
+#misPanel .mVacio{font-size:13px;color:var(--stone);padding:8px 6px;}
+.mFila{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--warm);border-radius:6px;padding:8px 10px;margin:6px 0;}
+.mFila .mAbrir{flex:1;min-width:0;background:none;border:none;text-align:left;font-family:inherit;cursor:pointer;padding:0;color:#333;}
+.mFila .mAbrir b{display:block;font-size:14px;color:var(--sage-dark);overflow-wrap:anywhere;}
+.mFila .mAbrir span{font-size:12px;color:var(--stone);overflow-wrap:anywhere;}
+.mFila .mX{flex:0 0 auto;min-width:36px;min-height:36px;border:1px solid var(--warm);background:#fff;color:var(--rose);font-size:18px;font-weight:700;border-radius:6px;cursor:pointer;}
+#consFondo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;display:none;align-items:center;justify-content:center;padding:16px;}
+#consCaja{background:#fff;color:#1F2937;border-radius:10px;max-width:440px;width:100%;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+#consCaja .et{font-size:16px;font-weight:800;margin-bottom:8px;}
+#consCaja .ed{font-size:13px;line-height:1.5;margin-bottom:10px;color:var(--stone);overflow-wrap:anywhere;}
+#consCaja .ea{font-size:12.5px;color:#B45309;font-weight:700;margin:8px 0 0;display:none;}
+#consCaja .ee{font-size:12.5px;color:var(--rose);font-weight:700;margin:8px 0 0;display:none;}
+#consCaja .eb{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;}
+#consCaja .eb button{font-family:inherit;font-size:13px;font-weight:800;border-radius:6px;padding:10px 18px;cursor:pointer;border:1px solid #CBD5D1;background:#fff;color:#1F2937;}
+#consCaja .eb button.si{background:var(--sage);border-color:var(--sage);color:#fff;}
+#consCaja .eb button.si.rojo{background:var(--rose);border-color:var(--rose);}
+#consCaja .eb button:disabled{opacity:.6;cursor:default;}
+#consAviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0E3B36;color:#fff;font-size:13.5px;font-weight:700;padding:10px 18px;border-radius:8px;z-index:95;display:none;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90%;text-align:center;}
+html[data-tema="oscuro"] #misPanel{background:#0A1C19!important;border-color:#2A3D38!important}
+html[data-tema="oscuro"] .mFila,html[data-tema="oscuro"] .mFila .mX{background:#112A25!important;border-color:#2A3D38!important}
+html[data-tema="oscuro"] .mFila .mAbrir{color:#E3ECE9!important}
+html[data-tema="oscuro"] .mFila .mAbrir b{color:#34D399!important}
+html[data-tema="oscuro"] .mFila .mAbrir span,html[data-tema="oscuro"] #consCaja .ed{color:#9DB3AC!important}
+html[data-tema="oscuro"] #consCaja{background:#112A25;color:#E3ECE9;}
+html[data-tema="oscuro"] #consCaja .eb button{background:#0A1C19;color:#E3ECE9;border-color:#2B4A43;}
+html[data-tema="oscuro"] #consCaja .eb button.si{background:var(--sage);border-color:var(--sage);color:#fff;}
+html[data-tema="oscuro"] #consCaja .eb button.si.rojo{background:var(--rose);border-color:var(--rose);}
+@media print{ #consFondo,#consAviso,#misPanel{display:none!important} }
 @media print{ .panel.noImp, nav.pColores{display:none!important} .pBloque{break-inside:avoid;} }
 </style>
 </head>
@@ -870,7 +901,10 @@ html[data-tema="oscuro"] table.pT td.g small{color:#9DB3AC!important}
       <div id="cajaLinea" style="display:none;"><span class="lbl">Línea o combo</span><select class="txt" id="fCombo" onchange="cambio('combo')"></select></div>
     </div>
     <button class="btn" id="btnXls" onclick="descargarExcel()" disabled style="min-height:42px;white-space:nowrap;opacity:.5;">Descargar Excel</button>
+    <button class="btn ghost" id="btnMis" onclick="verMis()">Mis consultas</button>
+    <button class="btn ghost" id="btnGuardarC" onclick="abrirGuardar()" disabled>Guardar consulta</button>
     </div>
+    <div id="misPanel"></div>
 
     <div id="cajaPuntos" style="display:none;margin-top:14px;">
       <div class="pFila"><span class="pUnidad" id="unidad" style="display:none;"></span><span class="lbl">Puntos de medida</span>
@@ -883,6 +917,19 @@ html[data-tema="oscuro"] table.pT td.g small{color:#9DB3AC!important}
 
   <div id="salida"><div class="cargando">Cargando…</div></div>
 </div>
+
+<div id="consFondo" onclick="if(event.target===this)cerrarCons()">
+  <div id="consCaja" role="dialog" aria-modal="true">
+    <div class="et" id="consTit">Guardar consulta</div>
+    <div class="ed" id="consDesc"></div>
+    <div id="consCampo"><span class="lbl">Nombre de la consulta</span>
+      <input class="txt" id="consNombre" maxlength="60" autocomplete="off" oninput="revisarNombre()" onkeydown="if(event.key==='Enter')confirmarCons()"></div>
+    <div class="ea" id="consRepl">Ya tienes una consulta con ese nombre: se reemplaza.</div>
+    <div class="ee" id="consErr"></div>
+    <div class="eb"><button type="button" onclick="cerrarCons()">Cancelar</button><button type="button" class="si" id="consSi" onclick="confirmarCons()">Guardar</button></div>
+  </div>
+</div>
+<div id="consAviso"></div>
 
 <script>
 
@@ -1018,6 +1065,9 @@ function arrancar(){
   var inp=$('fEstilo');
   inp.addEventListener('input', alEscribir);
   inp.addEventListener('change', alEscribir);
+  cargarMias();
+  /* limpia del equipo los puntos que antes se recordaban solos (ya no se usan) */
+  try{ for(var i=localStorage.length-1;i>=0;i--){ var k=localStorage.key(i); if(k && k.indexOf('lives_puntuacion_puntos|')===0) localStorage.removeItem(k); } }catch(e){}
 }
 function estilos(){
   var v={}; MEDS.forEach(function(m){ v[m._estilo]=1; });
@@ -1036,6 +1086,7 @@ function alEscribir(){
   if(!LISTO) return;
   var v=may($('fEstilo').value);
   if(v===SEL.estilo) return;
+  PEND=null;
   if(estilos().indexOf(v)>=0) elegirEstilo(v,'');
   else if(SEL.estilo){ SEL={estilo:'',grupo:'',etapa:'',combo:'',color:''}; llenarGrupos(''); pintar(); }
 }
@@ -1086,6 +1137,7 @@ function llenarCombos(){
   cargar();
 }
 function cambio(cual){
+  PEND=null;
   if(cual==='grupo'){ SEL.grupo=$('fGrupo').value; EXCL={}; llenarEtapas(); }
   else if(cual==='etapa'){ SEL.etapa=$('fEtapa').value; EXCL={}; llenarCombos(); }
   else if(cual==='combo'){ SEL.combo=$('fCombo').value; cargar(); }
@@ -1125,7 +1177,8 @@ function descDe(d){   /* código → descripción, de la tabla de la ficha con l
   return o;
 }
 function clavePunto(cod,desc){ return String(cod)+'|'+may(desc); }
-function claveLS(){ return 'lives_puntuacion_puntos|'+SEL.estilo+'|'+SEL.etapa; }
+/* Desde el 30/11/2026 (decisión de Christian) los puntos marcados ya NO se recuerdan solos en el equipo:
+   cada búsqueda empieza sin puntos y solo se guarda la consulta que la persona elige con «Guardar consulta». */
 function armarPuntos(){
   var vistos={}, lista=[];
   base().forEach(function(m){
@@ -1140,19 +1193,25 @@ function armarPuntos(){
   });
   lista.sort(function(a,b){ return a.o-b.o || (a.cod<b.cod?-1:a.cod>b.cod?1:0); });
   PUNTOS=lista;
-  var guard=[]; try{ guard=JSON.parse(LS.get(claveLS())||'[]')||[]; }catch(e){}
-  PSEL={}; guard.forEach(function(k){ if(vistos[k]) PSEL[k]=true; });
+  PSEL={};
+  /* consulta guardada que se está abriendo: pone sus puntos, sus mediciones quitadas y su color */
+  if(PEND && PEND.estilo===SEL.estilo && PEND.grupo===SEL.grupo && PEND.etapa===SEL.etapa && PEND.combo===SEL.combo){
+    var q=PEND, faltan=0; PEND=null;
+    (q.puntos||[]).forEach(function(k){ if(vistos[k]) PSEL[k]=true; else faltan++; });
+    EXCL={}; (q.excluidas||[]).forEach(function(id){ EXCL[String(id)]=true; });
+    if(q.color) SEL.color=q.color;
+    if(faltan) consAviso(faltan===1 ? 'Un punto de esta consulta ya no tiene medidas.' : faltan+' puntos de esta consulta ya no tienen medidas.');
+  }
 }
 function tocarPunto(i){
   var p=PUNTOS[i]; if(!p) return;
   if(PSEL[p.k]) delete PSEL[p.k]; else PSEL[p.k]=true;
-  guardarPuntos(); pintar();
+  pintar();
 }
 function marcarTodos(si){
   PSEL={}; if(si) PUNTOS.forEach(function(p){ PSEL[p.k]=true; });
-  guardarPuntos(); pintar();
+  pintar();
 }
-function guardarPuntos(){ LS.set(claveLS(), JSON.stringify(Object.keys(PSEL))); }
 function tocarMed(id,chk){ if(chk) delete EXCL[id]; else EXCL[id]=true; pintar(); }
 
 /* ---------- el cálculo ---------- */
@@ -1278,6 +1337,129 @@ function pintar(){
   sal.innerHTML=out;
   bx.disabled=false; bx.style.opacity='';
 }
+
+/* ===================================================================
+   MIS CONSULTAS (30/11/2026, pedido de Christian): la persona guarda a
+   propósito la consulta que quiere volver a ver (estilo, grupo, etapa,
+   línea, color, puntos marcados y mediciones quitadas). Se guarda en la
+   base por usuario (fichas_consultas_mias / fichas_consulta_guardar /
+   fichas_consulta_borrar), así la ve desde cualquier equipo.
+   =================================================================== */
+var MIAS=[], PUEDE_C=false, PEND=null, CONS_MODO='', CONS_BORRAR=null, MIS_ABIERTO=false;
+function yoC(){
+  try{ var a=window.LIVES_SESION && window.LIVES_SESION.actual(); if(a && a.usuario) return String(a.usuario).trim(); }catch(e){}
+  return String(paramDe('usuario')||paramDe('nombre')||'').trim();
+}
+function consAviso(t){
+  var a=$('consAviso'); a.textContent=t; a.style.display='block';
+  clearTimeout(consAviso._t); consAviso._t=setTimeout(function(){ a.style.display='none'; },3200);
+}
+function cargarMias(){
+  var u=yoC();
+  if(!u){ PUEDE_C=false; MIAS=[]; pintarMis(); return Promise.resolve(); }
+  return rpc('fichas_consultas_mias',{p_usuario:u}).then(function(r){
+    PUEDE_C=!!(r && r.puede); MIAS=(r && r.consultas)||[]; pintarMis();
+  }).catch(function(){ pintarMis(); });
+}
+function estadoGuardar(){
+  var b=$('btnGuardarC'); if(!b) return;
+  var ok=PUEDE_C && SEL.estilo && Object.keys(PSEL).length>0;
+  b.disabled=!ok;
+  b.title = !PUEDE_C ? 'Abre la herramienta desde el portal para guardar tus consultas' : (ok ? '' : 'Elige un estilo y marca puntos de medida');
+}
+function etapaTxt(e){ return NOM_ETAPA[e]||e||''; }
+function pintarMis(){
+  $('btnMis').textContent='Mis consultas'+(MIAS.length?' ('+MIAS.length+')':'');
+  estadoGuardar();
+  var p=$('misPanel');
+  if(!MIS_ABIERTO){ p.style.display='none'; return; }
+  var h='';
+  if(!MIAS.length) h='<div class="mVacio">'+(PUEDE_C ? 'Aún no tienes consultas guardadas.' : (yoC() ? 'Modo supervisión: no se guardan consultas.' : 'Abre la herramienta desde el portal para ver tus consultas.'))+'</div>';
+  MIAS.forEach(function(q,i){
+    var n=(q.puntos||[]).length;
+    var sub=['Estilo '+q.estilo, q.grupo?'Grupo '+q.grupo:'', etapaTxt(q.etapa), q.combo?'Línea '+q.combo:'', q.color?'Color '+q.color:'',
+             n+(n===1?' punto':' puntos')].filter(Boolean).join(' · ');
+    h+='<div class="mFila"><button type="button" class="mAbrir" onclick="abrirConsulta('+i+')"><b>'+esc(q.nombre)+'</b><span>'+esc(sub)+'</span></button>'
+      +(PUEDE_C?'<button type="button" class="mX" title="Borrar esta consulta" onclick="pedirBorrar('+i+')">×</button>':'')+'</div>';
+  });
+  p.innerHTML=h; p.style.display='block';
+}
+function verMis(){ MIS_ABIERTO=!MIS_ABIERTO; pintarMis(); if(MIS_ABIERTO) cargarMias(); }
+function abrirConsulta(i){
+  var q=MIAS[i]; if(!q) return;
+  if(!LISTO) return;
+  var e=may(q.estilo);
+  if(estilos().indexOf(e)<0){ consAviso('El estilo '+e+' ya no tiene mediciones.'); return; }
+  MIS_ABIERTO=false; pintarMis();
+  PEND={estilo:e, grupo:q.grupo||'', etapa:q.etapa||'', combo:q.combo||'', color:q.color||'', puntos:q.puntos||[], excluidas:q.excluidas||[]};
+  $('fEstilo').value=e;
+  SEL={estilo:e, grupo:'', etapa:PEND.etapa, combo:PEND.combo, color:''}; EXCL={};
+  llenarGrupos(PEND.grupo);
+  /* si el grupo, la medición o la línea guardados ya no existen, se avisa y queda lo que hay */
+  if(PEND && (SEL.grupo!==PEND.grupo || SEL.etapa!==PEND.etapa || SEL.combo!==PEND.combo)){
+    PEND=null; consAviso('Esa consulta ya no calza del todo con las mediciones: revisa grupo, medición y línea.');
+  }
+}
+function nombreSugerido(){
+  return [SEL.grupo, SEL.estilo, etapaTxt(SEL.etapa)].filter(Boolean).join(' ').slice(0,60);
+}
+function abrirGuardar(){
+  if($('btnGuardarC').disabled) return;
+  CONS_MODO='guardar';
+  $('consTit').textContent='Guardar consulta';
+  var n=Object.keys(PSEL).length;
+  $('consDesc').textContent=['Estilo '+SEL.estilo, SEL.grupo?'Grupo '+SEL.grupo:'', etapaTxt(SEL.etapa), SEL.combo?'Línea '+SEL.combo:'',
+    SEL.color?'Color '+SEL.color:'', n+(n===1?' punto marcado':' puntos marcados')].filter(Boolean).join(' · ');
+  $('consCampo').style.display=''; $('consNombre').value=nombreSugerido();
+  $('consErr').style.display='none';
+  var si=$('consSi'); si.disabled=false; si.className='si';
+  revisarNombre();
+  $('consFondo').style.display='flex';
+  setTimeout(function(){ var x=$('consNombre'); x.focus(); x.select(); },50);
+}
+function mismaNombre(t){
+  var k=may(t); for(var i=0;i<MIAS.length;i++){ if(may(MIAS[i].nombre)===k) return MIAS[i]; } return null;
+}
+function revisarNombre(){
+  if(CONS_MODO!=='guardar') return;
+  var t=$('consNombre').value.trim(), ya=t && mismaNombre(t);
+  $('consRepl').style.display=ya?'block':'none';
+  $('consSi').textContent=ya?'Reemplazar':'Guardar';
+}
+function pedirBorrar(i){
+  var q=MIAS[i]; if(!q) return;
+  CONS_MODO='borrar'; CONS_BORRAR=q;
+  $('consTit').textContent='¿Borrar esta consulta?';
+  $('consDesc').textContent=q.nombre+' · Estilo '+q.estilo+(q.grupo?' · Grupo '+q.grupo:'');
+  $('consCampo').style.display='none'; $('consRepl').style.display='none'; $('consErr').style.display='none';
+  var si=$('consSi'); si.disabled=false; si.textContent='Borrar'; si.className='si rojo';
+  $('consFondo').style.display='flex';
+}
+function cerrarCons(){ $('consFondo').style.display='none'; CONS_MODO=''; CONS_BORRAR=null; }
+function errCons(t){ var e=$('consErr'); e.textContent=t; e.style.display='block'; $('consSi').disabled=false; }
+function confirmarCons(){
+  var si=$('consSi'); if(si.disabled) return;
+  var u=yoC();
+  if(CONS_MODO==='guardar'){
+    var nom=$('consNombre').value.replace(/\s+/g,' ').trim();
+    if(!nom){ errCons('Ponle un nombre a la consulta.'); return; }
+    var ex=[]; base().forEach(function(m){ if(EXCL[m.id]) ex.push(String(m.id)); });
+    si.disabled=true;
+    rpc('fichas_consulta_guardar',{p_usuario:u, p_d:{nombre:nom, estilo:SEL.estilo, grupo:SEL.grupo, etapa:SEL.etapa, combo:SEL.combo,
+        color:SEL.color, puntos:Object.keys(PSEL), excluidas:ex}}).then(function(r){
+      if(!r || r.ok===false){ errCons((r&&r.error)||'No se pudo guardar. Vuelve a intentar.'); return; }
+      cerrarCons(); consAviso(r.reemplazo ? 'Consulta reemplazada' : 'Consulta guardada'); cargarMias();
+    }).catch(function(){ errCons('Sin conexión. Revisa tu señal y vuelve a intentar.'); });
+  }else if(CONS_MODO==='borrar' && CONS_BORRAR){
+    si.disabled=true;
+    rpc('fichas_consulta_borrar',{p_usuario:u, p_id:CONS_BORRAR.id}).then(function(r){
+      if(!r || r.ok===false){ errCons((r&&r.error)||'No se pudo borrar. Vuelve a intentar.'); return; }
+      cerrarCons(); consAviso('Consulta borrada'); cargarMias();
+    }).catch(function(){ errCons('Sin conexión. Revisa tu señal y vuelve a intentar.'); });
+  }
+}
+document.addEventListener('keydown',function(e){ if(e.key==='Escape' && $('consFondo').style.display==='flex') cerrarCons(); });
+(function(){ var p0=pintar; pintar=function(){ p0.apply(this,arguments); estadoGuardar(); }; })();
 var ROT_TRAMO={dentro:'dentro', menos:'fuera, a menos', mas:'fuera, a más'};
 function tablaHtml(b){
   var h='<div class="pBloque"><div class="pTit">'+esc(b.titulo)+'</div><div class="pScroll"><table class="pT">';
