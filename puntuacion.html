@@ -899,6 +899,10 @@ html[data-tema="oscuro"] #consCaja .eb button.si.rojo{background:var(--rose);bor
       <div><span class="lbl">Grupo</span><select class="txt" id="fGrupo" onchange="cambio('grupo')"><option value="">—</option></select></div>
       <div><span class="lbl">Qué medición</span><select class="txt" id="fEtapa" onchange="cambio('etapa')"><option value="">—</option></select></div>
       <div id="cajaLinea" style="display:none;"><span class="lbl">Línea o combo</span><select class="txt" id="fCombo" onchange="cambio('combo')"></select></div>
+      <div><span class="lbl">Taller</span><select class="txt" id="fTaller" onchange="cambio('filtro')"><option value="">Todos</option></select></div>
+      <div><span class="lbl">Auditora</span><select class="txt" id="fAud" onchange="cambio('filtro')"><option value="">Todas</option></select></div>
+      <div><span class="lbl">Desde</span><input class="txt" type="date" id="fDesde" onchange="cambio('filtro')"></div>
+      <div><span class="lbl">Hasta</span><input class="txt" type="date" id="fHasta" onchange="cambio('filtro')"></div>
     </div>
     <button class="btn" id="btnXls" onclick="descargarExcel()" disabled style="min-height:42px;white-space:nowrap;opacity:.5;">Descargar Excel</button>
     <button class="btn ghost" id="btnMis" onclick="verMis()">Mis consultas</button>
@@ -1095,11 +1099,38 @@ function alEscribir(){
 function deEstilo(){ return MEDS.filter(function(m){ return m._estilo===SEL.estilo; }); }
 function deGrupo(){ return deEstilo().filter(function(m){ return m._grupo===SEL.grupo; }); }
 function deEtapa(){ return deGrupo().filter(function(m){ return m._etapa===SEL.etapa; }); }
-function base(){ return deEtapa().filter(function(m){ return !SEL.combo || m._combo===SEL.combo; }); }
+function deCombo(){ return deEtapa().filter(function(m){ return !SEL.combo || m._combo===SEL.combo; }); }
+/* Taller, Auditora, Desde y Hasta (30/11/2026, pedido de Christian: como en Medidas Realizadas; arrancan vacíos = todo) */
+function fil(){ return { taller:$('fTaller').value, auditora:$('fAud').value, desde:$('fDesde').value, hasta:$('fHasta').value }; }
+function hayFiltro(){ var f=fil(); return !!(f.taller||f.auditora||f.desde||f.hasta); }
+function base(){
+  var f=fil();
+  return deCombo().filter(function(m){
+    var d=String(m.fecha||'').slice(0,10);
+    return (!f.taller || may(m.taller)===f.taller) && (!f.auditora || may(m.auditora)===f.auditora)
+        && (!f.desde || d>=f.desde) && (!f.hasta || d<=f.hasta);
+  });
+}
+function nomTaller(t){ return t==='LIVES' ? 'LIVES (planta propia)' : t; }
+function llenarFiltros(){
+  var ts={}, as={};
+  deCombo().forEach(function(m){ if(may(m.taller)) ts[may(m.taller)]=1; if(may(m.auditora)) as[may(m.auditora)]=1; });
+  [['fTaller',ts,'Todos',nomTaller],['fAud',as,'Todas',function(x){ return x; }]].forEach(function(c){
+    var s=$(c[0]), v=s.value, ks=Object.keys(c[1]).sort(), h='<option value="">'+c[2]+'</option>';
+    ks.forEach(function(k){ h+='<option value="'+esc(k)+'">'+esc(c[3](k))+'</option>'; });
+    s.innerHTML=h; s.value = ks.indexOf(v)>=0 ? v : '';
+  });
+}
+function txtFiltros(f){
+  f=f||fil();
+  return [f.taller?'Taller '+nomTaller(f.taller):'', f.auditora?'Auditora '+f.auditora:'',
+          (f.desde||f.hasta)?'Del '+(f.desde?fechaCorta(f.desde):'…')+' al '+(f.hasta?fechaCorta(f.hasta):'…'):''].filter(Boolean);
+}
+function fechaCorta(d){ var p=String(d).split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : d; }
 function activas(){ return base().filter(function(m){ return !EXCL[m.id] && DET[m.id]; }); }
 
 function elegirEstilo(e, grupoPedido){
-  SEL.estilo=e; EXCL={};
+  SEL.estilo=e; EXCL={}; PSEL={};
   llenarGrupos(grupoPedido);
 }
 function llenarGrupos(pedido){
@@ -1134,13 +1165,15 @@ function llenarCombos(){
     s.value=SEL.combo;
     $('cajaLinea').style.display='';
   }else{ SEL.combo=''; s.innerHTML=''; $('cajaLinea').style.display='none'; }
+  llenarFiltros();
   cargar();
 }
 function cambio(cual){
   PEND=null;
-  if(cual==='grupo'){ SEL.grupo=$('fGrupo').value; EXCL={}; llenarEtapas(); }
-  else if(cual==='etapa'){ SEL.etapa=$('fEtapa').value; EXCL={}; llenarCombos(); }
-  else if(cual==='combo'){ SEL.combo=$('fCombo').value; cargar(); }
+  if(cual==='grupo'){ SEL.grupo=$('fGrupo').value; EXCL={}; PSEL={}; llenarEtapas(); }
+  else if(cual==='etapa'){ SEL.etapa=$('fEtapa').value; EXCL={}; PSEL={}; llenarCombos(); }
+  else if(cual==='combo'){ SEL.combo=$('fCombo').value; llenarFiltros(); cargar(); }
+  else if(cual==='filtro'){ cargar(); }
 }
 
 /* ---------- trae las medidas de las mediciones elegidas (de 4 en 4) ---------- */
@@ -1193,10 +1226,12 @@ function armarPuntos(){
   });
   lista.sort(function(a,b){ return a.o-b.o || (a.cod<b.cod?-1:a.cod>b.cod?1:0); });
   PUNTOS=lista;
-  PSEL={};
+  /* los puntos marcados siguen marcados al cambiar línea o filtros, si todavía tienen medidas */
+  /* (si un filtro deja todo vacío, se conservan tal cual para cuando se quite el filtro) */
+  if(lista.length){ var antes=PSEL; PSEL={}; Object.keys(antes).forEach(function(k){ if(vistos[k]) PSEL[k]=true; }); }
   /* consulta guardada que se está abriendo: pone sus puntos, sus mediciones quitadas y su color */
   if(PEND && PEND.estilo===SEL.estilo && PEND.grupo===SEL.grupo && PEND.etapa===SEL.etapa && PEND.combo===SEL.combo){
-    var q=PEND, faltan=0; PEND=null;
+    var q=PEND, faltan=0; PEND=null; PSEL={};
     (q.puntos||[]).forEach(function(k){ if(vistos[k]) PSEL[k]=true; else faltan++; });
     EXCL={}; (q.excluidas||[]).forEach(function(id){ EXCL[String(id)]=true; });
     if(q.color) SEL.color=q.color;
@@ -1316,7 +1351,7 @@ function pintar(){
   $('unidad').style.display = uni ? '' : 'none';
   $('cajaPuntos').style.display=PUNTOS.length?'':'none';
 
-  if(!PUNTOS.length){ sinExcel(); sal.innerHTML='<div class="vacio">Este estilo no tiene medidas guardadas para esa elección.</div>'; return; }
+  if(!PUNTOS.length){ sinExcel(); sal.innerHTML='<div class="vacio">'+(hayFiltro() && !base().length ? 'No hay mediciones con esos filtros.' : 'Este estilo no tiene medidas guardadas para esa elección.')+'</div>'; return; }
   if(!Object.keys(PSEL).length){ sinExcel(); sal.innerHTML='<div class="vacio">Marca los puntos de medida que quieres ver.</div>'; return; }
   var cols=coloresActivos();
   if(!cols.length){ sinExcel(); sal.innerHTML='<div class="vacio">No hay mediciones incluidas.</div>'; return; }
@@ -1377,8 +1412,8 @@ function pintarMis(){
   if(!MIAS.length) h='<div class="mVacio">'+(PUEDE_C ? 'Aún no tienes consultas guardadas.' : (yoC() ? 'Modo supervisión: no se guardan consultas.' : 'Abre la herramienta desde el portal para ver tus consultas.'))+'</div>';
   MIAS.forEach(function(q,i){
     var n=(q.puntos||[]).length;
-    var sub=['Estilo '+q.estilo, q.grupo?'Grupo '+q.grupo:'', etapaTxt(q.etapa), q.combo?'Línea '+q.combo:'', q.color?'Color '+q.color:'',
-             n+(n===1?' punto':' puntos')].filter(Boolean).join(' · ');
+    var sub=['Estilo '+q.estilo, q.grupo?'Grupo '+q.grupo:'', etapaTxt(q.etapa), q.combo?'Línea '+q.combo:'', q.color?'Color '+q.color:'']
+             .concat(txtFiltros(filDe(q)), [n+(n===1?' punto':' puntos')]).filter(Boolean).join(' · ');
     h+='<div class="mFila"><button type="button" class="mAbrir" onclick="abrirConsulta('+i+')"><b>'+esc(q.nombre)+'</b><span>'+esc(sub)+'</span></button>'
       +(PUEDE_C?'<button type="button" class="mX" title="Borrar esta consulta" onclick="pedirBorrar('+i+')">×</button>':'')+'</div>';
   });
@@ -1392,14 +1427,22 @@ function abrirConsulta(i){
   if(estilos().indexOf(e)<0){ consAviso('El estilo '+e+' ya no tiene mediciones.'); return; }
   MIS_ABIERTO=false; pintarMis();
   PEND={estilo:e, grupo:q.grupo||'', etapa:q.etapa||'', combo:q.combo||'', color:q.color||'', puntos:q.puntos||[], excluidas:q.excluidas||[]};
+  var fq=filDe(q);
   $('fEstilo').value=e;
-  SEL={estilo:e, grupo:'', etapa:PEND.etapa, combo:PEND.combo, color:''}; EXCL={};
-  llenarGrupos(PEND.grupo);
-  /* si el grupo, la medición o la línea guardados ya no existen, se avisa y queda lo que hay */
-  if(PEND && (SEL.grupo!==PEND.grupo || SEL.etapa!==PEND.etapa || SEL.combo!==PEND.combo)){
-    PEND=null; consAviso('Esa consulta ya no calza del todo con las mediciones: revisa grupo, medición y línea.');
+  /* los filtros guardados se ponen antes de llenar las listas (fechas fijas, decisión de Christian) */
+  $('fTaller').innerHTML='<option value="">Todos</option>'+(fq.taller?'<option value="'+esc(fq.taller)+'"></option>':'');
+  $('fAud').innerHTML='<option value="">Todas</option>'+(fq.auditora?'<option value="'+esc(fq.auditora)+'"></option>':'');
+  $('fTaller').value=fq.taller; $('fAud').value=fq.auditora; $('fDesde').value=fq.desde; $('fHasta').value=fq.hasta;
+  var pq=PEND;
+  SEL={estilo:e, grupo:'', etapa:pq.etapa, combo:pq.combo, color:''}; EXCL={}; PSEL={};
+  llenarGrupos(pq.grupo);
+  /* si el grupo, la medición, la línea, el taller o la auditora guardados ya no existen, se avisa y queda lo que hay */
+  var f=fil();
+  if(SEL.grupo!==pq.grupo || SEL.etapa!==pq.etapa || SEL.combo!==pq.combo || f.taller!==fq.taller || f.auditora!==fq.auditora){
+    PEND=null; consAviso('Esa consulta ya no calza del todo con las mediciones: revisa los filtros.');
   }
 }
+function filDe(q){ var f=(q && q.filtros)||{}; return { taller:f.taller||'', auditora:f.auditora||'', desde:f.desde||'', hasta:f.hasta||'' }; }
 function nombreSugerido(){
   return [SEL.grupo, SEL.estilo, etapaTxt(SEL.etapa)].filter(Boolean).join(' ').slice(0,60);
 }
@@ -1409,7 +1452,7 @@ function abrirGuardar(){
   $('consTit').textContent='Guardar consulta';
   var n=Object.keys(PSEL).length;
   $('consDesc').textContent=['Estilo '+SEL.estilo, SEL.grupo?'Grupo '+SEL.grupo:'', etapaTxt(SEL.etapa), SEL.combo?'Línea '+SEL.combo:'',
-    SEL.color?'Color '+SEL.color:'', n+(n===1?' punto marcado':' puntos marcados')].filter(Boolean).join(' · ');
+    SEL.color?'Color '+SEL.color:''].concat(txtFiltros(), [n+(n===1?' punto marcado':' puntos marcados')]).filter(Boolean).join(' · ');
   $('consCampo').style.display=''; $('consNombre').value=nombreSugerido();
   $('consErr').style.display='none';
   var si=$('consSi'); si.disabled=false; si.className='si';
@@ -1446,7 +1489,7 @@ function confirmarCons(){
     var ex=[]; base().forEach(function(m){ if(EXCL[m.id]) ex.push(String(m.id)); });
     si.disabled=true;
     rpc('fichas_consulta_guardar',{p_usuario:u, p_d:{nombre:nom, estilo:SEL.estilo, grupo:SEL.grupo, etapa:SEL.etapa, combo:SEL.combo,
-        color:SEL.color, puntos:Object.keys(PSEL), excluidas:ex}}).then(function(r){
+        color:SEL.color, puntos:Object.keys(PSEL), excluidas:ex, filtros:fil()}}).then(function(r){
       if(!r || r.ok===false){ errCons((r&&r.error)||'No se pudo guardar. Vuelve a intentar.'); return; }
       cerrarCons(); consAviso(r.reemplazo ? 'Consulta reemplazada' : 'Consulta guardada'); cargarMias();
     }).catch(function(){ errCons('Sin conexión. Revisa tu señal y vuelve a intentar.'); });
@@ -1534,7 +1577,7 @@ function hojaExcel(wb,ws,color,bloques){
   var cli=EST_CLI[SEL.estilo+'|'+SEL.grupo];
   ws.mergeCells(2,1,2,nCol);
   var c2=ws.getCell(2,1);
-  c2.value=['Grupo '+SEL.grupo,'Estilo '+SEL.estilo,(cli?'Estilo cliente '+cli:''),'Color '+color,(NOM_ETAPA[SEL.etapa]||SEL.etapa),(SEL.combo?'Línea '+SEL.combo:''),'Medidas en '+unidadDe(activas().filter(function(m){ return m._color===color; }))].filter(Boolean).join(' · ');
+  c2.value=['Grupo '+SEL.grupo,'Estilo '+SEL.estilo,(cli?'Estilo cliente '+cli:''),'Color '+color,(NOM_ETAPA[SEL.etapa]||SEL.etapa),(SEL.combo?'Línea '+SEL.combo:'')].concat(txtFiltros(),['Medidas en '+unidadDe(activas().filter(function(m){ return m._color===color; }))]).filter(Boolean).join(' · ');
   c2.fill=rel(XL.SLATE); c2.font={name:'Calibri',size:10,bold:true,color:BLANCO}; c2.alignment={vertical:'middle',horizontal:'left',indent:1};
   ws.getRow(2).height=18;
   ws.mergeCells(3,1,3,nCol);
