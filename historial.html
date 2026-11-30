@@ -665,6 +665,20 @@ input.txt:focus,select.txt:focus{outline:none;border-color:var(--sage);}
 .fila .inf{flex:1;min-width:0;font-size:12.5px;color:var(--stone);overflow-wrap:anywhere;}
 .fila .inf b{color:#333;}
 .fila .res{font-size:11px;font-weight:800;padding:4px 11px;border-radius:20px;white-space:nowrap;}
+/* botón «Puntuación» de cada fila y su ventana (30/11/2026) */
+.fila .btnPunt{font-family:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--sage);background:#fff;color:var(--sage);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap;}
+.fila .btnPunt:hover{background:var(--sage);color:#fff;}
+@media(max-width:700px){ .fila .btnPunt{flex:0 0 100%;padding:9px 12px;} }   /* en celular va en su propia línea, sin apretar el texto */
+#pun{position:fixed;inset:0;background:var(--warm-light);z-index:62;display:none;flex-direction:column;}
+#pun .top{background:var(--petrol);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--emer);flex-wrap:wrap;flex:0 0 auto;}
+#pun .top .t{font-size:16px;font-weight:800;}
+#pun .top .s{font-size:11.5px;color:#CFE5DE;}
+#pun .top .btns{margin-left:auto;}
+#pun .top button{background:#fff;color:var(--petrol);border:none;font-family:inherit;font-size:12.5px;font-weight:800;border-radius:6px;padding:8px 15px;cursor:pointer;}
+#pun iframe{flex:1;width:100%;border:0;background:transparent;}
+html[data-tema="oscuro"] #pun{background:#0A1C19;}
+html[data-tema="oscuro"] .fila .btnPunt{background:#112A25!important;border-color:#0F7A5A!important;color:#34D399!important;}
+@media print{ #pun{display:none!important} }
 .res.ap{background:#ECFDF5;color:#065F46;border:1px solid var(--emer);}
 .res.re{background:#FEF2F2;color:#991B1B;border:1px solid var(--rose);}
 .vacio{background:#fff;border:1px dashed var(--warm);border-radius:8px;padding:28px 20px;text-align:center;color:var(--stone);font-size:13.5px;}
@@ -939,6 +953,13 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
     <button type="button" class="si" id="elimSi" onclick="eliminarMedicion()">Eliminar</button>
   </div>
 </div></div>
+
+<div id="pun"><div class="top">
+    <div><div class="t" id="punTit">Puntuación</div><div class="s" id="punSub"></div></div>
+    <div class="btns"><button onclick="cerrarPun()">Cerrar</button></div>
+  </div>
+  <iframe id="punFrame" title="Puntuación de medidas" src="about:blank"></iframe>
+</div>
 
 <div id="det"><div class="top">
     <div><div class="t" id="dTit">—</div><div class="s" id="dSub">—</div></div>
@@ -1259,6 +1280,7 @@ function pintarLista(){
              ? '<b style="color:var(--rose);">'+m.nFuera+' fuera de tolerancia</b>'
              : 'todas dentro de tolerancia')+'</div>'+
          '<div class="res '+(re?'re':'ap')+'">'+(m.resultado||'—')+'</div>'+
+         '<button type="button" class="btnPunt" onclick="event.stopPropagation();verPuntuacion(\''+m.id+'\')">Puntuación</button>'+
          '</div>';
     });
   });
@@ -1522,6 +1544,23 @@ function eliminarMedicion(){
     buscar();
   });
 }
+/* Puntuación de una medición (30/11/2026, pedido de Christian): botón en cada fila; abre la pantalla
+   Puntuación de medidas solo con esa medición (?medicion=), en una ventana de esta misma página, con su Excel. */
+function verPuntuacion(id){
+  var m=null; MEDS.forEach(function(x){ if(String(x.id)===String(id)) m=x; });
+  document.getElementById('punTit').textContent='Puntuación · '+(m ? m.estilo+(m.grupo?' · '+m.grupo:'') : '');
+  document.getElementById('punSub').textContent=m ? [etapaTxt(m), m.color, m.auditora, String(m.fecha||'')].filter(Boolean).join(' · ') : '';
+  var u='puntuacion.html?medicion='+encodeURIComponent(id)+(SES.nombre?'&usuario='+encodeURIComponent(SES.nombre):'');
+  document.getElementById('punFrame').src=u;
+  document.getElementById('pun').style.display='flex';
+  document.body.style.overflow='hidden';
+}
+function cerrarPun(){
+  document.getElementById('pun').style.display='none';
+  document.getElementById('punFrame').src='about:blank';
+  document.body.style.overflow='';
+}
+document.addEventListener('keydown',function(e){ if(e.key==='Escape' && document.getElementById('pun').style.display==='flex') cerrarPun(); });
 function cerrarDet(){
   DET_MED=null; botonEliminar();
   document.getElementById('det').style.display='none';

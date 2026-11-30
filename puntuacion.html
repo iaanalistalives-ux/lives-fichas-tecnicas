@@ -873,6 +873,10 @@ html[data-tema="oscuro"] #consCaja .eb button{background:#0A1C19;color:#E3ECE9;b
 html[data-tema="oscuro"] #consCaja .eb button.si{background:var(--sage);border-color:var(--sage);color:#fff;}
 html[data-tema="oscuro"] #consCaja .eb button.si.rojo{background:var(--rose);border-color:var(--rose);}
 @media print{ #consFondo,#consAviso,#misPanel{display:none!important} }
+/* una sola medición (abierta desde Medidas Realizadas): sin filtros, sin consultas, sin «Mediciones incluidas» */
+body.modoSolo .filaVolver>.filtros, body.modoSolo .filaVolver>.btn.ghost, body.modoSolo #misPanel, body.modoSolo #cajaMeds{display:none!important}
+body.modoSolo .filaVolver{justify-content:flex-end;}
+@media(max-width:700px){ body.modoSolo .filaVolver{display:none!important} }   /* en celular no hay Excel: la fila queda vacía */
 @media print{ .panel.noImp, nav.pColores{display:none!important} .pBloque{break-inside:avoid;} }
 </style>
 </head>
@@ -1050,6 +1054,15 @@ function arrancar(){
     }).filter(function(m){ return m._estilo; });
     LISTO=true;
     llenarEstilos();
+    if(SOLO){
+      document.body.classList.add('modoSolo');
+      var sm=MEDS.filter(function(m){ return String(m.id)===SOLO; })[0];
+      if(!sm){ $('salida').innerHTML='<div class="vacio">No se encontró esa medición.</div>'; return; }
+      $('fEstilo').value=sm._estilo;
+      SEL.etapa=sm._etapa; SEL.combo=sm._combo;
+      elegirEstilo(sm._estilo, sm._grupo);
+      return;
+    }
     var e=may(paramDe('estilo'));
     if(e && estilos().indexOf(e)>=0){ $('fEstilo').value=e; elegirEstilo(e, may(paramDe('grupo'))); }
     else pintar();
@@ -1103,7 +1116,11 @@ function deCombo(){ return deEtapa().filter(function(m){ return !SEL.combo || m.
 /* Taller, Auditora, Desde y Hasta (30/11/2026, pedido de Christian: como en Medidas Realizadas; arrancan vacíos = todo) */
 function fil(){ return { taller:$('fTaller').value, auditora:$('fAud').value, desde:$('fDesde').value, hasta:$('fHasta').value }; }
 function hayFiltro(){ var f=fil(); return !!(f.taller||f.auditora||f.desde||f.hasta); }
+/* Una sola medición (30/11/2026, pedido de Christian): Medidas Realizadas abre esta pantalla dentro de
+   su ventana con ?medicion=<id> desde el botón «Puntuación» de cada fila. Sin filtros ni consultas. */
+var SOLO=String(paramDe('medicion')||'').trim(), SOLO_INI=false;
 function base(){
+  if(SOLO) return deEtapa().filter(function(m){ return String(m.id)===SOLO; });
   var f=fil();
   return deCombo().filter(function(m){
     var d=String(m.fecha||'').slice(0,10);
@@ -1122,6 +1139,10 @@ function llenarFiltros(){
   });
 }
 function txtFiltros(f){
+  if(SOLO && !f){
+    var s=MEDS.filter(function(m){ return String(m.id)===SOLO; })[0];
+    return s ? ['Medición del '+fechaCorta(String(s.fecha||'').slice(0,10))+' '+String(s.fecha||'').slice(11), s.auditora?'Auditora '+may(s.auditora):'', s.taller?'Taller '+nomTaller(may(s.taller)):''].filter(Boolean) : [];
+  }
   f=f||fil();
   return [f.taller?'Taller '+nomTaller(f.taller):'', f.auditora?'Auditora '+f.auditora:'',
           (f.desde||f.hasta)?'Del '+(f.desde?fechaCorta(f.desde):'…')+' al '+(f.hasta?fechaCorta(f.hasta):'…'):''].filter(Boolean);
@@ -1228,6 +1249,7 @@ function armarPuntos(){
   PUNTOS=lista;
   /* los puntos marcados siguen marcados al cambiar línea o filtros, si todavía tienen medidas */
   /* (si un filtro deja todo vacío, se conservan tal cual para cuando se quite el filtro) */
+  if(SOLO && !SOLO_INI && lista.length){ SOLO_INI=true; lista.forEach(function(p){ PSEL[p.k]=true; }); }   /* una medición: todos los puntos marcados */
   if(lista.length){ var antes=PSEL; PSEL={}; Object.keys(antes).forEach(function(k){ if(vistos[k]) PSEL[k]=true; }); }
   /* consulta guardada que se está abriendo: pone sus puntos, sus mediciones quitadas y su color */
   if(PEND && PEND.estilo===SEL.estilo && PEND.grupo===SEL.grupo && PEND.etapa===SEL.etapa && PEND.combo===SEL.combo){
