@@ -827,7 +827,7 @@ nav.pColores button.on{color:var(--sage);border-bottom-color:var(--sage);}
 .pTit{font-size:15px;font-weight:700;color:var(--petrol);margin-bottom:6px;}
 .pScroll{overflow-x:auto;max-width:100%;}
 table.pT{border-collapse:collapse;font-size:14px;color:#333;background:#fff;}
-table.pT td,table.pT th{border:1px solid var(--warm);padding:4px 12px;height:28px;min-width:62px;text-align:right;font-weight:400;white-space:nowrap;font-size:14px;color:#333;text-transform:none;letter-spacing:0;}
+table.pT td,table.pT th{border:1px solid var(--warm);padding:4px 12px;height:28px;min-width:62px;text-align:center;font-weight:400;white-space:nowrap;font-size:14px;color:#333;text-transform:none;letter-spacing:0;}
 table.pT th{background:#0B815E;color:#fff;font-weight:700;text-align:center;}
 table.pT td.e,table.pT td.c{font-weight:700;}
 table.pT tr.fi td,table.pT tr.to td{background:var(--warm-light);font-weight:700;}
@@ -1579,7 +1579,7 @@ function hojaExcel(wb,ws,color,bloques){
     o=o||{};
     x.font={name:'Calibri',size:11,bold:!!o.bold,color:o.color||TXT};
     x.border=BORDE;
-    x.alignment={vertical:'middle',horizontal:o.h||'right',wrapText:!!o.wrap};
+    x.alignment={vertical:'middle',horizontal:o.h||'center',wrapText:!!o.wrap};
     if(o.fill) x.fill=rel(o.fill);
     if(o.fmt) x.numFmt=o.fmt;
     return x;
@@ -1635,7 +1635,7 @@ function hojaExcel(wb,ws,color,bloques){
     var f0=r+3, fT=f0+b.filas.length;      /* fT = fila de totales */
     b.filas.forEach(function(f,i){
       var rr=f0+i, esOk=Math.abs(f.dif)<1e-9;
-      celda(rr,2,esOk?'OK':f.dif,{bold:true,h:'right',fmt:esOk?undefined:fmtM});
+      celda(rr,2,esOk?'OK':f.dif,{bold:true,h:'center',fmt:esOk?undefined:fmtM});
       b.tallas.forEach(function(ta,j){ celda(rr,3+j,f.cnt[ta]||null,{fmt:'#,##0'}); });
       celda(rr,cCant,{formula:'SUM('+L1+rr+':'+LN+rr+')',result:f.total},{bold:true,fmt:'#,##0'});
       celda(rr,cPct,{formula:LC+rr+'/'+LC+'$'+fT,result:b.total?f.total/b.total:0},{fmt:'0%'});
