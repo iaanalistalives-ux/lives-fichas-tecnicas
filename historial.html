@@ -800,6 +800,7 @@ td.dif.mal{color:var(--rose);background:#FEF2F2;}
 td.nada{color:#9AA9A4;}
 /* Tallas de corrido (30/11/2026): una tabla con todas las tallas, como la hoja de medidas de la ficha */
 table.tCorr th.gt{background:var(--warm);color:var(--sage-dark);font-size:11.5px;}
+table.tCorr tr.tecFila{display:none;}
 table.tCorr .gi{border-left:2px solid var(--stone);}
 table.tCorr td.esp{background:var(--warm-light);white-space:nowrap;}
 table.tCorr td.esp .pct{display:block;font-size:10px;font-weight:600;color:var(--slate);opacity:.85;}
@@ -809,12 +810,18 @@ table.tCorr th,table.tCorr td{padding:5px 4px;}
 .vTalla{display:none;}
 @media screen and (max-width:700px){ .vTalla{display:block;} .vCorr{display:none;} }
 @media print{
-  table.tCorr{font-size:8.5px!important;}
+  .panel.pTabla.salto{break-before:page;page-break-before:always;}
+  .vCorr .tallaTit{display:none!important;}
+  table.tCorr tr.tecFila th span.blq{font-weight:800;color:#0B5A44;}
+  table.tCorr tr.tecFila{display:table-row!important;}
+  table.tCorr tr.tecFila th{text-align:left!important;text-transform:none!important;font-weight:400!important;font-size:9.5px!important;line-height:1.35!important;background:#fff!important;color:#222!important;padding:3px 5px!important;}
+  table.tCorr tr.tecFila th span{display:inline-block;margin-right:12px;white-space:nowrap;}
+  table.tCorr{font-size:var(--f,9.5px)!important;}
   table.tCorr th,table.tCorr td{padding:2px 2px!important;}
-  table.tCorr th{font-size:7.5px!important;letter-spacing:0!important;}
-  table.tCorr td.desc{min-width:0!important;font-size:7.5px!important;}
-  table.tCorr td.dif .pct,table.tCorr td.esp .pct{display:block!important;margin-left:0!important;font-size:7px!important;}
-  table.tCorr td.dif::before{width:8px!important;height:8px!important;margin-right:2px!important;}
+  table.tCorr th{font-size:calc(var(--f,9.5px)*.86)!important;letter-spacing:0!important;}
+  table.tCorr td.desc{min-width:0!important;font-size:calc(var(--f,9.5px)*.86)!important;}
+  table.tCorr td.dif .pct,table.tCorr td.esp .pct{display:block!important;margin-left:0!important;font-size:calc(var(--f,9.5px)*.82)!important;}
+  table.tCorr td.dif::before{width:calc(var(--f,9.5px)*.95)!important;height:calc(var(--f,9.5px)*.95)!important;margin-right:2px!important;}
   table.tCorr th.gt{background:#DDE8E4!important;}
   table.tCorr .gi{border-left:2px solid #555!important;}
   table.tCorr td.esp{background:#F5F5F5!important;}
@@ -823,7 +830,7 @@ table.tCorr th,table.tCorr td{padding:5px 4px;}
 td.dif.ok::before,td.dif.mal::before,td.vs small.ok::before,td.vs small.mal::before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:center/contain no-repeat;}
 td.vs small.ok::before,td.vs small.mal::before{width:11px;height:11px;margin-right:3px;vertical-align:-2px;}
 td.dif.ex::before{width:17px;height:17px;margin-right:0;}
-@media print{ td.dif.ex::before{width:10px!important;height:10px!important;margin-right:0!important;} }
+@media print{ td.dif.ex::before{width:10px!important;height:10px!important;margin-right:0!important;} table.tCorr td.dif.ex::before{width:calc(var(--f,9.5px)*1.1)!important;height:calc(var(--f,9.5px)*1.1)!important;margin-right:0!important;} }
 td.dif.ok::before,td.vs small.ok::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%2316A34A'/%3E%3Cpath d='M5.6 10.4l3 3 5.8-6.4' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");}
 td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23DC2626'/%3E%3Cpath d='M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");}
 @media print{ td.dif.ok::before,td.dif.mal::before{width:10px;height:10px;margin-right:3px;vertical-align:-1px;} td.vs small.ok::before,td.vs small.mal::before{width:8px;height:8px;} }
@@ -1532,13 +1539,18 @@ function pintarDetalle(m){
   var hObs = (esVapor(m) && String(m.obs||'').trim())
     ? '<div class="panel pTabla"><div class="pt">Comentario de la prueba de vapor</div>'+
       '<div style="white-space:pre-wrap;font-size:14px;line-height:1.45;">'+escTxt(m.obs)+'</div></div>' : '';
-  var h='<div class="panel"><div class="pt">Datos de la auditoría</div><div class="cab">'+
+  /* Resumen (30/11/2026, pedido de Christian): medidas realizadas y cuántas fuera de tolerancia, con su % sobre lo medido
+     (los puntos no medidos no cuentan). */
+  var nMed=(m.detalle||[]).length, nFue=(m.detalle||[]).filter(function(d){ return !d.ok; }).length;
+  var txFue=nFue+(nMed?' ('+(Math.round(nFue/nMed*1000)/10).toFixed(1)+'% de lo medido)':'');
+  var h='<div class="panel panDatos"><div class="pt">Datos de la auditoría</div><div class="cab">'+
     dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+
     dato('Color',m.color)+dato('Combo de ficha',m.combo||'—')+
     dato('Etapa',etapaTxt(m))+
     dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+
     dato('Resultado',m.resultado)+
+    dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+
     '</div></div>';
 
   // agrupar por talla
@@ -1547,6 +1559,7 @@ function pintarDetalle(m){
   var tallas=Object.keys(porTalla);
 
   if(!tallas.length){
+    pagHoja(false);
     h+='<div class="vacio">Esta auditoría no tiene medidas registradas.</div>'+hObs;
     document.getElementById('dCuerpo').innerHTML=h;
     return;
@@ -1625,7 +1638,7 @@ function pintarDetalle(m){
   pagHoja(esCorte?'v':true);
 
   // bloques de tallas según lo que entra en la hoja (una columna de prenda = 1; la de ficha = 1,2)
-  var cap = !esCorte ? (hayDesc?26:31) : (hayDesc?14:20);
+  var cap = !esCorte ? (hayDesc?22:27) : (hayDesc?11:16);   /* 30/11/2026: bloques más chicos para no achicar la letra */
   var total=0; tallas.forEach(function(t){ total+=inf[t].peso; });
   var nb=Math.max(1,Math.ceil(total/cap)), meta=total/nb, bloques=[], cur=[], curW=0;
   tallas.forEach(function(t){
@@ -1635,9 +1648,54 @@ function pintarDetalle(m){
   });
   if(cur.length) bloques.push(cur);
 
-  bloques.forEach(function(bl){
-    if(bloques.length>1) h+='<div class="tallaTit">'+(bl.length>1?'Tallas '+escTxt(bl[0])+' a '+escTxt(bl[bl.length-1]):'Talla '+escTxt(bl[0]))+'</div>';
-    h+='<div class="panel pTabla" style="padding:12px 14px;"><div class="tw"><table class="tCorr"><thead><tr>'+
+  /* Letra de la hoja impresa según el espacio (30/11/2026, pedido de Christian: que no se vea chiquito ni
+     apretado, también para el cliente). Por ancho: la letra más grande que entra con las columnas del bloque
+     más ancho. Por alto: solo se baja (nunca de 9,5 px) si con eso la hoja ocupa menos páginas. */
+  var pesoMax=0; bloques.forEach(function(bl){ var w=0; bl.forEach(function(t){ w+=inf[t].peso; }); if(w>pesoMax) pesoMax=w; });
+  var rel=pesoMax/cap, fAncho = rel<=0.55?11 : rel<=0.73?10.5 : rel<=0.87?10 : 9.5;
+  var filas2=bloques.map(function(bl){ return orden.map(function(cod){
+    var tol=+tolDe[cod]||0;
+    return bl.some(function(t){
+      var esp=espDe[cod]?+espDe[cod][t]:0;
+      if(tol>0 && esp>0) return true;
+      return porTalla[t].some(function(x){ return x.cod===cod && x.difTxt && x.difTxt!=='—' && x.dif!=null; });
+    });
+  }); });
+  /* Estima las hojas con una letra dada. Un bloque que no entra en lo que queda de la hoja pero sí en una
+     hoja entera empieza en hoja nueva (saltos), para que no quede partido. */
+  function paginas(f, saltos){
+    /* alturas medidas en la hoja impresa (30/11/2026): hoja útil 729 px en horizontal y 1050 en vertical */
+    var H=(esCorte?1050:729)-6, varios=bloques.length>1, pag=1;
+    var cab=2.4*f+10.2+34, dosL=2.1*f+5.1, unaL=1.2*f+6.5, tit=0;   /* el rótulo del bloque va dentro de la cabecera */
+    var y=58;   /* membrete */
+    filas2.forEach(function(fl, i){
+      var filasH=0; fl.forEach(function(dos){ filasH+=dos?dosL:unaL; });
+      var hb=tit+cab+filasH+12;
+      var salta = i>0 && y+10+hb>H && hb<=H;
+      if(salta){ pag++; y=0; } else if(i>0) y+=10;
+      if(saltos) saltos[i]=salta;
+      y+=tit+cab;
+      fl.forEach(function(dos){ var hf=dos?dosL:unaL; if(y+hf>H){ pag++; y=cab; } y+=hf; });
+      y+=12;
+    });
+    if(y+(esCorte?57:41)>H) pag++;
+    return pag;
+  }
+  var fLetra=fAncho, pMin=paginas(9.5);
+  while(fLetra>9.5 && paginas(fLetra)>pMin) fLetra-=0.5;
+  var saltos=[]; paginas(fLetra, saltos);
+
+  /* Datos de la auditoría dentro del encabezado de la tabla: así se repiten solos arriba de cada hoja impresa
+     (30/11/2026, pedido de Christian). En pantalla no se ven; ahí está el panel «Datos de la auditoría». */
+  var tecTxt=[['Estilo',m.estilo],['Grupo',m.grupo],['Cliente',m.cliente],['Color',m.color],['Combo',m.combo],['Etapa',etapaTxt(m)],
+              ['Versión',m.version],['Auditora',m.auditora],['Taller',m.taller],['Fecha',m.fecha],['Resultado',m.resultado],
+              ['Medidas realizadas',nMed],['Fuera de tolerancia',txFue]]
+    .filter(function(x){ return x[1]!=null && String(x[1]).trim()!=='' ; })
+    .map(function(x){ return '<span>'+x[0]+': <b>'+escTxt(String(x[1]))+'</b></span>'; }).join(' ');
+  bloques.forEach(function(bl, iBl){
+    var rotBl = bloques.length>1 ? (bl.length>1?'Tallas '+escTxt(bl[0])+' a '+escTxt(bl[bl.length-1]):'Talla '+escTxt(bl[0])) : '';
+    if(rotBl) h+='<div class="tallaTit">'+rotBl+'</div>';   /* en papel el rótulo va dentro del encabezado que se repite */
+    h+='<div class="panel pTabla'+(saltos[iBl]?' salto':'')+'" style="padding:12px 14px;"><div class="tw"><table class="tCorr" style="--f:'+fLetra+'px;"><thead><tr class="tecFila"><th colspan="'+(2+(hayDesc?1:0)+bl.reduce(function(a,t){ return a+inf[t].prendas.length+1; },0))+'">'+(rotBl?'<span class="blq">'+rotBl+'</span> ':'')+tecTxt+'</th></tr><tr>'+
        '<th rowspan="2">Cód.</th>'+(hayDesc?'<th rowspan="2" style="text-align:left;">Descripción</th>':'')+'<th rowspan="2">Tol. ±</th>'+
        bl.map(function(t){ return '<th class="gt gi" colspan="'+(inf[t].prendas.length+1)+'">Talla '+escTxt(t)+'</th>'; }).join('')+
        '</tr><tr>'+
@@ -1692,9 +1750,10 @@ function pagHoja(horizontal){
   /* la hoja de corrido va compacta para que entre en una hoja; '' deja la impresión de siempre (comparativo) */
   var comp='#det .panel{padding:5px 9px!important;margin-bottom:6px!important;} #det .panel .pt{font-size:10px!important;margin-bottom:2px!important;} '+
            '#det .cab{gap:1px 10px!important;font-size:9.5px!important;} #membrete{margin-bottom:6px!important;padding-bottom:4px!important;} '+
-           'table.tCorr td{line-height:1.15!important;} .leyenda{margin-top:2px!important;} ';
-  st.textContent = horizontal===true  ? '@media print{ @page{ size:A4 landscape; margin:8mm; } '+comp+'#det .cab{grid-template-columns:repeat(6,1fr)!important;} }'
-                 : horizontal==='v'   ? '@media print{ @page{ size:A4 portrait; margin:9mm; } '+comp+'#det .cab{grid-template-columns:repeat(4,1fr)!important;} }'
+           'table.tCorr td{line-height:1.15!important;} .leyenda{margin-top:2px!important;} #det .panDatos{display:none!important;} ';
+  var pag='@top-right{ content:"Pág. " counter(page) " de " counter(pages); font:600 8.5px Arial,sans-serif; color:#444; } ';
+  st.textContent = horizontal===true  ? '@media print{ @page{ size:A4 landscape; margin:9mm 8mm 8mm; '+pag+'} '+comp+'#det .cab{grid-template-columns:repeat(6,1fr)!important;} }'
+                 : horizontal==='v'   ? '@media print{ @page{ size:A4 portrait; margin:10mm 9mm 9mm; '+pag+'} '+comp+'#det .cab{grid-template-columns:repeat(4,1fr)!important;} }'
                  : '';
 }
 function imprimir(){ window.print(); }
