@@ -1564,7 +1564,7 @@ function pintarDetalle(m){
     // puntos medidos en esta talla, en el orden de la ficha
     var medidos=[];
     dets.forEach(function(d){ if(medidos.indexOf(d.cod)<0) medidos.push(d.cod); });
-    var orden = puntos.map(function(p){ return p.cod; }).filter(function(c){ return medidos.indexOf(c)>=0; });
+    var orden = puntos.map(function(p){ return p.cod; });   /* todos los puntos de la ficha, también los que no se midieron (30/11/2026): salen con rayita */
     medidos.forEach(function(c){ if(orden.indexOf(c)<0) orden.push(c); });
 
     var hayDesc = orden.some(function(c){ return descDe[c] && descDe[c].length>3; });
@@ -1619,7 +1619,7 @@ function pintarDetalle(m){
   // puntos medidos, en el orden de la ficha
   var medidos=[];
   (m.detalle||[]).forEach(function(d){ if(medidos.indexOf(d.cod)<0) medidos.push(d.cod); });
-  var orden = puntos.map(function(p){ return p.cod; }).filter(function(c){ return medidos.indexOf(c)>=0; });
+  var orden = puntos.map(function(p){ return p.cod; });   /* todos los puntos de la ficha, también los que no se midieron (30/11/2026): salen con rayita */
   medidos.forEach(function(c){ if(orden.indexOf(c)<0) orden.push(c); });
   var hayDesc = orden.some(function(c){ return descDe[c] && descDe[c].length>3; });
   pagHoja(esCorte?'v':true);
