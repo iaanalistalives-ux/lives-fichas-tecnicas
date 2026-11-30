@@ -798,6 +798,12 @@ td.tol .pct,td.dif .pct{display:block;font-size:10px;font-weight:600;opacity:.85
 td.dif.ok{color:var(--sage);}
 td.dif.mal{color:var(--rose);background:#FEF2F2;}
 td.nada{color:#C8D3CF;}
+/* Marca al costado de cada medida (30/11/2026, pedido de Christian): check verde = dentro de tolerancia, X roja = fuera */
+td.dif.ok::before,td.dif.mal::before,td.vs small.ok::before,td.vs small.mal::before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:center/contain no-repeat;}
+td.vs small.ok::before,td.vs small.mal::before{width:11px;height:11px;margin-right:3px;vertical-align:-2px;}
+td.dif.ok::before,td.vs small.ok::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%2316A34A'/%3E%3Cpath d='M5.6 10.4l3 3 5.8-6.4' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");}
+td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23DC2626'/%3E%3Cpath d='M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");}
+@media print{ td.dif.ok::before,td.dif.mal::before{width:10px;height:10px;margin-right:3px;vertical-align:-1px;} td.vs small.ok::before,td.vs small.mal::before{width:8px;height:8px;} }
 .tallaTit{font-size:14px;font-weight:800;color:var(--sage-dark);margin:18px 0 8px;}
 .leyenda{font-size:11.5px;color:var(--stone);margin-top:8px;}
 </style>
@@ -1375,7 +1381,7 @@ function pintarComparativo(){
       h+='</tr>';
     });
     h+='</tbody></table></div><div class="leyenda">Antes y después son la medida real'+(VS_MODO==='prom'?' promedio de las prendas':' de cada prenda')+
-       ', con su diferencia contra la ficha (en rojo, fuera de tolerancia). Cambio = después − antes; el porcentaje es sobre la medida antes. '+
+       ', con su diferencia contra la ficha (check verde dentro de tolerancia, X roja fuera). Cambio = después − antes; el porcentaje es sobre la medida antes. '+
        'En rojo, el punto que cambió más que la tolerancia.'+(fac!==1?' Las medidas antes se pasaron a '+(UNID==='cm'?'centímetros':'pulgadas')+'.':'')+'</div></div>';
   });
   if(String(A.obs||'').trim()||String(D.obs||'').trim())
@@ -1565,7 +1571,7 @@ function pintarDetalle(m){
     });
     h+='</tbody></table></div>'+
        '<div class="leyenda">Se muestra la <b>diferencia</b> respecto a la medida de ficha. '+
-       '«—» es sin diferencia. El porcentaje es la diferencia sobre la medida de ficha. En rojo, lo que se pasó de tolerancia.'+
+       '«—» es sin diferencia. El porcentaje es la diferencia sobre la medida de ficha. Check verde: dentro de tolerancia. X roja: se pasó de tolerancia.'+
        '<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div></div>';
   });
   h+=hObs;
