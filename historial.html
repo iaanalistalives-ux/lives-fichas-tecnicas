@@ -797,7 +797,7 @@ td.dif{font-weight:800;}
 td.tol .pct,td.dif .pct{display:block;font-size:10px;font-weight:600;opacity:.85;}
 td.dif.ok{color:var(--sage);}
 td.dif.mal{color:var(--rose);background:#FEF2F2;}
-td.nada{color:#C8D3CF;}
+td.nada{color:#9AA9A4;}
 /* Tallas de corrido (30/11/2026): una tabla con todas las tallas, como la hoja de medidas de la ficha */
 table.tCorr th.gt{background:var(--warm);color:var(--sage-dark);font-size:11.5px;}
 table.tCorr .gi{border-left:2px solid var(--stone);}
@@ -1584,7 +1584,7 @@ function pintarDetalle(m){
       h+='<td class="esp">'+fmtMed(esp)+'</td><td class="tol">'+fmtMed(tol)+((tol>0&&esp>0)?'<span class="pct">±'+(Math.round(tol/esp*1000)/10).toFixed(1)+'%</span>':'')+'</td>';
       prendas.forEach(function(p){
         var d=dets.filter(function(x){ return x.cod===cod && x.prenda===p; })[0];
-        if(!d){ h+='<td class="nada">·</td>'; return; }
+        if(!d){ h+='<td class="nada" title="No se midió">—</td>'; return; }
         var txt = (d.difTxt && d.difTxt!=='—') ? d.difTxt : '—';
         var base=(d.esp!=null&&!isNaN(d.esp))?+d.esp:esp;   /* esperado de la ficha, mismo en pulgadas o cm */
         var pct='';
@@ -1599,7 +1599,7 @@ function pintarDetalle(m){
     });
     h+='</tbody></table></div>'+
        '<div class="leyenda">Se muestra la <b>diferencia</b> respecto a la medida de ficha. '+
-       'El check verde solo es medida exacta (OK); con un número al costado, dentro de tolerancia. X roja: se pasó de tolerancia. El porcentaje es la diferencia sobre la medida de ficha.'+
+       'El check verde solo es medida exacta (OK); con un número al costado, dentro de tolerancia. X roja: se pasó de tolerancia. «—» es un punto que no se midió. El porcentaje es la diferencia sobre la medida de ficha.'+
        '<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div></div>';
   });
   h+='</div><div class="vCorr">';
@@ -1655,7 +1655,7 @@ function pintarDetalle(m){
         h+='<td class="esp gi">'+(esp==null||esp===''?'':fmtMed(esp))+((tol>0&&esp>0)?'<span class="pct">±'+(Math.round(tol/esp*1000)/10).toFixed(1)+'%</span>':'')+'</td>';
         inf[t].prendas.forEach(function(p){
           var d=dets.filter(function(x){ return x.prenda===p; })[0];
-          if(!d){ h+='<td class="nada">·</td>'; return; }
+          if(!d){ h+='<td class="nada" title="No se midió">—</td>'; return; }
           var txt = (d.difTxt && d.difTxt!=='—') ? d.difTxt : '—';
           var base=(d.esp!=null&&!isNaN(d.esp))?+d.esp:esp;   /* esperado de la ficha, mismo en pulgadas o cm */
           var pct='';
@@ -1672,7 +1672,7 @@ function pintarDetalle(m){
     h+='</tbody></table></div></div>';
   });
   h+='<div class="leyenda">P1, P2… son las prendas medidas de cada talla. Se muestra la <b>diferencia</b> respecto a la medida de ficha. '+
-     'El check verde solo es medida exacta (OK); con un número al costado, dentro de tolerancia. X roja: se pasó de tolerancia. '+
+     'El check verde solo es medida exacta (OK); con un número al costado, dentro de tolerancia. X roja: se pasó de tolerancia. «—» es un punto que no se midió. '+
      'El porcentaje es la diferencia sobre la medida de ficha (bajo la ficha, la tolerancia en porcentaje).'+
      '<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div>';
   h+='</div>';
