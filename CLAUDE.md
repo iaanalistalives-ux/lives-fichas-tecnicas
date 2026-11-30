@@ -139,3 +139,8 @@ Según las entradas por el portal de los últimos 30 días al 21/10/2026: 23 per
 
 ## Pendientes vistos al escribir esto (21/10/2026)
 - Queda un respaldo muerto: `accion=bytes` / `porAppsScript()` ya no funciona y siempre termina en "No se pudo bajar la ficha". También quedan nombres heredados de Drive (`abrirDeDrive`) que en realidad usan Supabase.
+
+## Video de instrucciones (30/11/2026)
+- Botón «▶ Instrucciones» en la barra del buscador (`index.html`), junto a «Medidas Realizadas». Abre en una ventana el video `fichas/realizar_medidas.mp4` (cómo medir una prenda y revisar las medidas guardadas).
+- El video está en el almacén privado `instrucciones-videos` de Supabase; la pantalla pide un link firmado que vence en 10 minutos (bloque `lsVidCss` + `lsVidJs`, antes de lives-tema final). Sin link público ni botón de descarga.
+- El video y su generador viven en `AD\entregables\Videos_Instrucciones` (nunca en GitHub: muestra datos de la empresa). Si la pantalla cambia, se regenera y se reemplaza en el almacén.
