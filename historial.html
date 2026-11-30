@@ -624,7 +624,7 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
 .hsub{color:#F1F6F4;font-size:11.5px;}
 .quien{margin-left:auto;color:#F1F6F4;font-size:12px;text-align:right;max-width:45%;overflow-wrap:anywhere;}
 .volver{margin-left:auto;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.4);color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;border-radius:6px;padding:9px 15px;cursor:pointer;white-space:nowrap;}
-/* «‹ Buscar fichas» primero, al costado de los filtros y de tamaño normal (19/11/2026, Christian): arriba a la derecha se confundía con el Volver del portal y en la tira de arriba quedaba muy chico */
+/* «‹ Volver» (antes «‹ Buscar fichas»; cambio de nombre pedido por Christian, 30/11/2026) primero, al costado de los filtros y de tamaño normal (19/11/2026, Christian): arriba a la derecha se confundía con el Volver del portal y en la tira de arriba quedaba muy chico */
 .filaVolver{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;background:inherit;}
 .filaVolver>.btn{flex:0 0 auto;min-height:42px;white-space:nowrap;}
 .filaVolver>.filtros{flex:1 1 300px;min-width:0;}
@@ -899,7 +899,7 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
   <div class="panel">
     <div class="ph lsOculto">Deja los campos vacíos para ver todo.</div>
     <div class="filaVolver">
-    <button class="btn ghost" onclick="volverBuscador()">‹ Buscar fichas</button>
+    <button class="btn ghost" onclick="volverBuscador()">‹ Volver</button>
     <div class="filtros">
       <div><span class="lbl">Estilo</span><input class="txt" id="fEstilo" inputmode="numeric" placeholder="Ej. 25193"></div>
       <div><span class="lbl">Grupo</span><input class="txt" id="fGrupo" placeholder="Ej. PAK-135"></div>
