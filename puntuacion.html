@@ -1065,7 +1065,7 @@ function arrancar(){
     }
     var e=may(paramDe('estilo'));
     if(e && estilos().indexOf(e)>=0){ $('fEstilo').value=e; elegirEstilo(e, may(paramDe('grupo'))); }
-    else pintar();
+    else { llenarFiltros(); pintar(); }
   }).catch(function(){
     $('salida').innerHTML='';
     error('No hay conexión con la base de datos. Revisa tu señal y vuelve a intentar.');
@@ -1090,11 +1090,16 @@ function estilos(){
   var v={}; MEDS.forEach(function(m){ v[m._estilo]=1; });
   return Object.keys(v).sort();
 }
+/* estilos con mediciones que pasan Taller, Auditora y fechas (01/12/2026: los filtros se pueden elegir antes que el estilo) */
+function estilosF(){
+  var v={}; MEDS.forEach(function(m){ if(pasa(m)) v[m._estilo]=1; });
+  return Object.keys(v).sort();
+}
 function llenarEstilos(){
-  var dl=$('dlEstilos'), h='';
-  estilos().forEach(function(e){
-    var g={}; MEDS.forEach(function(m){ if(m._estilo===e && m._grupo) g[m._grupo]=1; });
-    var u=unidadDe(MEDS.filter(function(m){ return m._estilo===e; }));
+  var dl=$('dlEstilos'), h='', MF=MEDS.filter(function(m){ return pasa(m); });
+  estilosF().forEach(function(e){
+    var g={}; MF.forEach(function(m){ if(m._estilo===e && m._grupo) g[m._grupo]=1; });
+    var u=unidadDe(MF.filter(function(m){ return m._estilo===e; }));
     h+='<option value="'+esc(e)+'" label="'+esc(Object.keys(g).sort().join(', ')+(u?' · en '+u:''))+'"></option>';
   });
   dl.innerHTML=h;
@@ -1104,12 +1109,19 @@ function alEscribir(){
   var v=may($('fEstilo').value);
   if(v===SEL.estilo) return;
   PEND=null;
-  if(estilos().indexOf(v)>=0) elegirEstilo(v,'');
+  if(estilosF().indexOf(v)>=0) elegirEstilo(v,'');
   else if(SEL.estilo){ SEL={estilo:'',grupo:'',etapa:'',combo:'',color:''}; llenarGrupos(''); pintar(); }
 }
 
 /* ---------- filtros en cascada: estilo → grupo → qué medición → línea ---------- */
-function deEstilo(){ return MEDS.filter(function(m){ return m._estilo===SEL.estilo; }); }
+function deEstilo(){ return MEDS.filter(function(m){ return m._estilo===SEL.estilo && pasa(m); }); }
+/* ¿la medición pasa Taller, Auditora y fechas? 'sin' deja fuera un filtro (para armar su propia lista) */
+function pasa(m, sin){
+  var f=fil(), d=String(m.fecha||'').slice(0,10);
+  return (sin==='taller' || !f.taller || may(m.taller)===f.taller)
+      && (sin==='auditora' || !f.auditora || may(m.auditora)===f.auditora)
+      && (!f.desde || d>=f.desde) && (!f.hasta || d<=f.hasta);
+}
 function deGrupo(){ return deEstilo().filter(function(m){ return m._grupo===SEL.grupo; }); }
 function deEtapa(){ return deGrupo().filter(function(m){ return m._etapa===SEL.etapa; }); }
 function deCombo(){ return deEtapa().filter(function(m){ return !SEL.combo || m._combo===SEL.combo; }); }
@@ -1129,13 +1141,25 @@ function base(){
   });
 }
 function nomTaller(t){ return t==='LIVES' ? 'LIVES (planta propia)' : t; }
+/* Taller y Auditora (01/12/2026, aviso de Christian: sin estilo la lista de auditoras salía vacía):
+   sin estilo ofrecen todas las mediciones; con estilo, las de su grupo, medición y línea.
+   Cada lista respeta los demás filtros, no el suyo. Lo elegido se mantiene aunque no tenga mediciones. */
 function llenarFiltros(){
   var ts={}, as={};
-  deCombo().forEach(function(m){ if(may(m.taller)) ts[may(m.taller)]=1; if(may(m.auditora)) as[may(m.auditora)]=1; });
+  function enEleccion(m){
+    return !SEL.estilo || (m._estilo===SEL.estilo && m._grupo===SEL.grupo && m._etapa===SEL.etapa && (!SEL.combo || m._combo===SEL.combo));
+  }
+  MEDS.forEach(function(m){
+    if(!enEleccion(m)) return;
+    if(may(m.taller) && pasa(m,'taller')) ts[may(m.taller)]=1;
+    if(may(m.auditora) && pasa(m,'auditora')) as[may(m.auditora)]=1;
+  });
   [['fTaller',ts,'Todos',nomTaller],['fAud',as,'Todas',function(x){ return x; }]].forEach(function(c){
-    var s=$(c[0]), v=s.value, ks=Object.keys(c[1]).sort(), h='<option value="">'+c[2]+'</option>';
+    var s=$(c[0]), v=s.value;
+    if(v) c[1][v]=1;
+    var ks=Object.keys(c[1]).sort(), h='<option value="">'+c[2]+'</option>';
     ks.forEach(function(k){ h+='<option value="'+esc(k)+'">'+esc(c[3](k))+'</option>'; });
-    s.innerHTML=h; s.value = ks.indexOf(v)>=0 ? v : '';
+    s.innerHTML=h; s.value=v;
   });
 }
 function txtFiltros(f){
@@ -1194,7 +1218,11 @@ function cambio(cual){
   if(cual==='grupo'){ SEL.grupo=$('fGrupo').value; EXCL={}; PSEL={}; llenarEtapas(); }
   else if(cual==='etapa'){ SEL.etapa=$('fEtapa').value; EXCL={}; PSEL={}; llenarCombos(); }
   else if(cual==='combo'){ SEL.combo=$('fCombo').value; llenarFiltros(); cargar(); }
-  else if(cual==='filtro'){ cargar(); }
+  else if(cual==='filtro'){
+    llenarEstilos();
+    if(SEL.estilo) llenarGrupos(SEL.grupo);   /* grupo, medición y línea se ajustan al filtro; termina en cargar() */
+    else { llenarFiltros(); pintar(); }
+  }
 }
 
 /* ---------- trae las medidas de las mediciones elegidas (de 4 en 4) ---------- */
@@ -1455,6 +1483,7 @@ function abrirConsulta(i){
   $('fTaller').innerHTML='<option value="">Todos</option>'+(fq.taller?'<option value="'+esc(fq.taller)+'"></option>':'');
   $('fAud').innerHTML='<option value="">Todas</option>'+(fq.auditora?'<option value="'+esc(fq.auditora)+'"></option>':'');
   $('fTaller').value=fq.taller; $('fAud').value=fq.auditora; $('fDesde').value=fq.desde; $('fHasta').value=fq.hasta;
+  llenarEstilos();
   var pq=PEND;
   SEL={estilo:e, grupo:'', etapa:pq.etapa, combo:pq.combo, color:''}; EXCL={}; PSEL={};
   llenarGrupos(pq.grupo);
