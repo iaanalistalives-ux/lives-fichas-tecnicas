@@ -1287,7 +1287,8 @@ function borradorGuardar(){
   if(!F || !Object.keys(DATOS).length) return;
   try{
     var mia=borradorClave();
-    LS.set(mia, JSON.stringify({ ts:Date.now(), grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR,
+    LS.set(mia, JSON.stringify({ ts:Date.now(), nv:1,   /* nv: hecho con la corrección del 02/12/2026; nunca se descarta solo */
+      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR,
       pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
       estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
       archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
@@ -1321,11 +1322,13 @@ function borradorLeer(){
 /* 02/12/2026: los borradores que quedaron de una medición YA guardada (ver decidir) no se ofrecen. Solo se
    quita el propio, con 10 medidas o más, y si cada medida es idéntica a una medición guardada por la misma
    persona (grupo, etapa, línea, color y prueba de vapor iguales). Con cualquier duda, sin señal o si la
-   base tarda más de 6 s, el borrador se queda y se pregunta como siempre. */
+   base tarda más de 6 s, el borrador se queda y se pregunta como siempre. Solo mira los borradores de antes
+   de la corrección (sin nv): uno nuevo es siempre trabajo sin guardar y sale aunque sus medidas sean
+   iguales a otra medición, porque cada medición se hace por alguna razón (decisión de Christian). */
 function borrYaGuardado(sigue){
   var hecho=false, fin=function(){ if(!hecho){ hecho=true; sigue(); } };
   var b=BORR, ks=b?Object.keys(b.datos||{}):[];
-  if(!b || borradorAjeno() || ks.length<10){ fin(); return; }
+  if(!b || b.nv || borradorAjeno() || ks.length<10){ fin(); return; }
   var igualTxt=function(x,y){ return normNombre(x)===normNombre(y); };
   var cands=(MEDS_EST||[]).filter(function(m){
     return m && m.id && igualTxt(m.estilo||PAR.estilo,PAR.estilo) && +m.nMedidas===ks.length &&
