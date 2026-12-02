@@ -669,6 +669,7 @@ details.yaListas summary{cursor:pointer;font-size:12.5px;font-weight:700;color:v
 .tabsel button.on{border-color:var(--sage);background:var(--warm-light);color:var(--sage);}
 .tabsel button i{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--stone);margin-top:2px;}
 .tabsel button.on i{color:var(--sage);}
+body:not(.puedeQuitar) .quitar{ display:none; }
 .quitar{ margin-left:10px; border:1px solid #D9E2DE; background:#fff; color:#7A5C5C;
            border-radius:8px; padding:4px 10px; font-size:12px; cursor:pointer; }
   .quitar:hover{ background:#FBEFEF; border-color:#E4C3C3; color:#A33A3A; }
@@ -1987,6 +1988,15 @@ function pintarPendientes(){
 /* ---------- Quitar una ficha subida por error ----------
    Borra el PDF del almacén y luego la saca del índice y de las tablas
    (SQL 30). Si ya hay mediciones hechas con ella, la base no deja. */
+/* Retirar, volver a usar y quitar tienen su propio permiso (fichas_puede_quitar). Sin él los botones
+   no salen; la base lo vuelve a comprobar. Si no responde se muestran, como antes. Se pregunta
+   hasta 3 veces porque la sesión del portal puede no estar lista al abrir. */
+(function verPermisoQuitar(n){
+  sbRpc('fichas_puede_quitar', {}, function(err, r){
+    if(err || r===true){ document.body.classList.add('puedeQuitar'); return; }
+    if(n<3) setTimeout(function(){ verPermisoQuitar(n+1); }, 3000);
+  });
+})(1);
 function quitarFicha(id, archivo, ev){
   if(ev && ev.stopPropagation) ev.stopPropagation();
   if(!confirm('¿Quitar esta ficha del sistema?\n\n'+archivo+
