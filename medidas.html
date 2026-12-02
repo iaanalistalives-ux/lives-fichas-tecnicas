@@ -1245,6 +1245,7 @@ function arrancar(){
       if(PAR.tipo==='CORTE') ETAPA='CORTE';
       GRUPO=String(PAR.grupo||'').toUpperCase();   /* el grupo de la tarjeta desde donde se entró */
       borradorLeer();
+      borrYaGuardado(function(){
       /* 25/11/2026: se retoma sin preguntar si la pantalla se recargó mientras se medía, o si se entró
          por «Continuar» del buscador. Entrando por «Medir» sigue saliendo el panel para elegir. */
       if(BORR && (midiendoEstaba() || PAR.retomar==='1')) borradorContinuar();
@@ -1252,6 +1253,7 @@ function arrancar(){
          línea de tallas, el grupo o antes/después de vapor (27/11/2026: ahí no salía y solo se veía
          el aviso del navegador al tocar «Empezar a medir») */
       else{ midiendoMarca(false); pintarEtapas(); pintarBorrador(); }
+      });
     });
   });
 }
@@ -1315,6 +1317,50 @@ function borradorLeer(){
   if(!b) return;
   BORR=b;   /* la persona decide en pantalla: continuar o descartar (10/11/2026) */
   if(b.taller && !SES.taller){ SES.taller=b.taller; }
+}
+/* 02/12/2026: los borradores que quedaron de una medición YA guardada (ver decidir) no se ofrecen. Solo se
+   quita el propio, con 10 medidas o más, y si cada medida es idéntica a una medición guardada por la misma
+   persona (grupo, etapa, línea, color y prueba de vapor iguales). Con cualquier duda, sin señal o si la
+   base tarda más de 6 s, el borrador se queda y se pregunta como siempre. */
+function borrYaGuardado(sigue){
+  var hecho=false, fin=function(){ if(!hecho){ hecho=true; sigue(); } };
+  var b=BORR, ks=b?Object.keys(b.datos||{}):[];
+  if(!b || borradorAjeno() || ks.length<10){ fin(); return; }
+  var igualTxt=function(x,y){ return normNombre(x)===normNombre(y); };
+  var cands=(MEDS_EST||[]).filter(function(m){
+    return m && m.id && igualTxt(m.estilo||PAR.estilo,PAR.estilo) && +m.nMedidas===ks.length &&
+      igualTxt(m.auditora,SES.auditora) && igualTxt(m.color,b.color) && igualTxt(m.etapa,b.etapa) &&
+      igualTxt(m.combo,b.combo) && (!b.grupo || igualTxt(m.grupo,b.grupo)) &&
+      !!m.pruebaVapor===!!b.pv && (!b.pv || igualTxt(m.vapor,b.vapor));
+  }).slice(0,4);
+  if(!cands.length){ fin(); return; }
+  setTimeout(fin, 6000);
+  var kd=function(d){ return d.talla+'|'+d.prenda+'|'+d.cod; };
+  var num=function(x,y){ return Math.abs(Number(x)-Number(y))<0.0001; };
+  (function ver(i){
+    if(hecho) return;
+    if(i>=cands.length){ fin(); return; }
+    jsonp('accion=medicion&id='+encodeURIComponent(cands[i].id), function(r){
+      if(hecho) return;
+      var det=(r && r.ok && r.medicion && r.medicion.detalle) || [], mapa={};
+      det.forEach(function(d){ mapa[kd(d)]=d; });
+      var igual=det.length===ks.length && ks.every(function(k){
+        var x=b.datos[k], d=mapa[kd(x)];
+        return d && num(d.dif,x.dif) && num(d.real,x.val);
+      });
+      if(!igual){ ver(i+1); return; }
+      var f=String(cands[i].fecha||'');
+      borradorBorrar(); midiendoMarca(false);
+      borrYaAviso('La medición '+(b.color||'')+' ('+ks.length+' medidas) ya está guardada'+
+        (f?' ('+f.slice(8,10)+'/'+f.slice(5,7)+' '+f.slice(11,16)+')':'')+'. Puedes empezar otra.');
+      fin();
+    });
+  })(0);
+}
+function borrYaAviso(m){
+  var c=document.getElementById('pBorr'); if(!c) return;
+  var a=document.createElement('div'); a.id='borrYa'; a.className='ok'; a.style.marginBottom='12px';
+  a.textContent=m; c.parentNode.insertBefore(a,c);
 }
 var RETOMAR=false;
 function pintarBorrador(){
@@ -3076,6 +3122,9 @@ function decidir(r){
           'vuelve a tocar el botón cuando tengas señal.</div>';
         return;
       }
+      /* 02/12/2026: lo guardado sale también de la memoria. Si no, al salir de la pantalla (pagehide) o
+         bloquear el celular, el borrador se volvía a grabar como «sin terminar» y sin su número de envío. */
+      DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null;
       ID_ENVIO=''; borradorBorrar(); midiendoMarca(false);
       document.getElementById('medir').innerHTML=
         '<div class="wrap"><div class="ok" style="font-size:16px;">'+(PVAPOR?'Prueba de vapor ('+(NOM_VAPOR[VAPOR]||'')+') guardada':'Auditoría guardada')+' como <b>'+r+'</b>'+
