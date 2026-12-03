@@ -953,6 +953,12 @@ body.capAbierta #btnDib{display:none!important;}
       <div class="colLista" id="colLista" style="display:none;"></div>
     </div>
 
+    <div id="selDestino" style="display:none;">
+      <span class="lbl">Destino de la prenda</span>
+      <div class="pills" id="pDestinos"></div>
+      <div class="avisoCombo" id="avisoDestino"></div>
+    </div>
+
     <button class="btn full" style="margin-top:18px;" onclick="empezar()">Empezar a medir</button>
     <div style="font-size:11.5px;color:var(--stone);margin-top:10px;text-align:center;">
       Arriba tendrás todas las tallas de la ficha. Mide solo las que necesites:
@@ -1115,7 +1121,8 @@ var SB_MAPA={
                                    p_auditora:p.auditora||'',p_desde:p.desde||'',p_hasta:p.hasta||''}]; },
   medicion:   function(p){ return ['fichas_medicion',{p_id:p.id||''}]; },
   quien:      function(p){ return ['fichas_quien',{p_usuario:p.usuario||''}]; },
-  colores:    function(p){ return ['fichas_colores',{p_estilo:p.estilo||''}]; }
+  colores:    function(p){ return ['fichas_colores',{p_estilo:p.estilo||''}]; },
+  destinos:   function(p){ return ['fichas_destinos',{p_estilo:p.estilo||''}]; }
 };
 function jsonp(params, cb){
   var p=qsObj(params), m=SB_MAPA[p.accion||'datos'];
@@ -1224,7 +1231,7 @@ function arrancar(){
     return;
   }
   txt('hsub', PAR.estilo+' · '+(PAR.grupo||''));
-  cargarColores();
+  cargarColores(); cargarDestinos();
   // un solo viaje: variantes + tabla + historial
   jsonp('accion=medir&clave='+encodeURIComponent(SES.clave)+
         '&estilo='+encodeURIComponent(PAR.estilo)+'&tipo='+encodeURIComponent(PAR.tipo), function(r){
@@ -1288,7 +1295,7 @@ function borradorGuardar(){
   try{
     var mia=borradorClave();
     LS.set(mia, JSON.stringify({ ts:Date.now(), nv:1,   /* nv: hecho con la corrección del 02/12/2026; nunca se descarta solo */
-      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR,
+      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS,
       pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
       estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
       archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
@@ -1384,6 +1391,7 @@ function borradorContinuar(){
   VREF=(PVAPOR&&VAPOR==='DESPUES')?(BORR.vref||''):''; VSIN=!!(PVAPOR&&BORR.vsin); VANTES=null;
   if(VREF) cargarAntes(VREF);
   ETAPA=BORR.etapa||ETAPA; COMBO=BORR.combo||''; COLOR=BORR.color||''; LINEA_OK=true;
+  DESTINOS=(BORR.destinos||[]).slice();
   FICHA=BORR.ficha||'';   /* la ficha con la que se midió (27/11/2026) */
   RETOMAR=true; pintarEtapas();
 }
@@ -1420,7 +1428,7 @@ function borrVentanaCerrar(){ var v=document.getElementById('borrVent'); if(v) v
 function borrVentanaNueva(){ borrVentanaCerrar(); empezar(true); }
 function reiniciarElecciones(){
   COLOR=''; var o=document.getElementById('colorOtro'); if(o){ o.value=''; o.classList.remove('colOk'); }
-  COLOR_LISTA=''; colorCerrar();
+  COLOR_LISTA=''; colorCerrar(); DESTINOS=[]; DEST_LISTA='';
   pintarColores();
 }
 /* Descartar mientras se mide: borra lo anotado y vuelve a elegir (color, etapa, línea) */
@@ -1610,6 +1618,7 @@ function elegirAntes(id){
   var lin=lineaDeCombo(m.combo);
   var c=vs.indexOf(m.combo||'')>=0 ? (m.combo||'') : (lin ? (vs.filter(function(x){ return lineaDeCombo(x)===lin; })[0]||'') : '');
   if(c || vs.indexOf('')>=0){ COMBO=c; LINEA_OK=true; }
+  if(m.destinoCod) DESTINOS=[m.destinoCod];
   if(m.color){
     COLOR=m.color; COLOR_LISTA=m.color;
     var o=document.getElementById('colorOtro');
@@ -1999,7 +2008,8 @@ function coloresDeCombo(combo){
     .filter(function(x){ return x && x.length>1 && x.length<28; })
     .filter(function(v,i,s){ return s.indexOf(v)===i; });
 }
-function pintarColores(){
+function pintarColores(){ pintarBotonesColor(); pintarDestinos(); }
+function pintarBotonesColor(){
   var caja=document.getElementById('pColores');
   if(!caja) return;
   // colores de todos los combos de la etapa elegida, no solo del activo
@@ -2022,9 +2032,10 @@ function pintarColores(){
 function elegirColor(b,c){
   Array.prototype.forEach.call(document.querySelectorAll('#pColores .pill'),function(x){x.classList.remove('on');});
   b.classList.add('on');
+  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; }   /* otro color: el destino se vuelve a elegir */
   COLOR=c;
   var o=document.getElementById('colorOtro'); o.value=''; o.classList.remove('colOk');
-  COLOR_LISTA=''; colorCerrar();
+  COLOR_LISTA=''; colorCerrar(); pintarDestinos();
 }
 
 /* ===== Color de la lista (19/11/2026, pedido de Christian) =====
@@ -2088,9 +2099,54 @@ function colorEscribe(o){
 function colorElegir(c){
   var o=document.getElementById('colorOtro');
   Array.prototype.forEach.call(document.querySelectorAll('#pColores .pill'),function(x){ x.classList.toggle('on', x.textContent===c); });
-  COLOR=c; COLOR_LISTA=c; o.value=c; o.classList.add('colOk'); colorCerrar();
+  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; }   /* otro color: el destino se vuelve a elegir */
+  COLOR=c; COLOR_LISTA=c; o.value=c; o.classList.add('colOk'); colorCerrar(); pintarDestinos();
 }
 function colorCerrar(){ var c=document.getElementById('colLista'); if(c){ c.style.display='none'; c.innerHTML=''; } }
+
+/* ===== Destino de la prenda (03/12/2026, pedido de Christian) =====
+   Sale siempre y se elige, como el color: los destinos salen de la base de OPs para el estilo, el grupo y
+   el color elegidos. Si la base no tiene ese color, salen los del grupo; si no tiene el grupo, los del
+   estilo. Con un solo destino queda elegido. Se elige uno solo: el que está en el programa de la auditora. Si la lista no carga (sin señal)
+   o la base no tiene destinos del estilo, no sale y no detiene a la auditora. Se guarda el código. */
+var DEST_BASE=[], DEST_OK=false, DESTINOS=[], DEST_LISTA='', DEST_OPC=[];
+function cargarDestinos(){
+  jsonp('accion=destinos&estilo='+encodeURIComponent(PAR.estilo||''), function(r){
+    if(!r || !r.ok || !(r.destinos||[]).length) return;
+    DEST_BASE=r.destinos; DEST_OK=true; pintarDestinos();
+  });
+}
+function destinosDe(){
+  var g=colNorm(grupoMed()), c=colNorm(COLOR), nivel='color';
+  var dg=DEST_BASE.filter(function(x){ return g && colNorm(x.grupo)===g; });
+  var l=c ? dg.filter(function(x){ return colNorm(x.color)===c; }) : [];
+  if(!l.length){ l=dg; nivel='grupo'; }
+  if(!l.length){ l=DEST_BASE; nivel='estilo'; }
+  var vis={}, out=[];
+  l.forEach(function(x){ if(!vis[x.cod]){ vis[x.cod]=1; out.push({cod:x.cod, nom:x.destino}); } });
+  out.sort(function(a,b){ return a.nom<b.nom?-1:1; });
+  return { nivel:nivel, lista:out };
+}
+function pintarDestinos(){
+  var caja=document.getElementById('selDestino'); if(!caja) return;
+  if(!DEST_OK){ caja.style.display='none'; return; }
+  var d=destinosDe(), cods=d.lista.map(function(x){ return x.cod; }), firma=cods.join('|');
+  DEST_OPC=d.lista;
+  DESTINOS=DESTINOS.filter(function(x){ return cods.indexOf(x)>=0; });
+  if(cods.length===1 && firma!==DEST_LISTA && !DESTINOS.length) DESTINOS=[cods[0]];
+  DEST_LISTA=firma;
+  caja.style.display='block';
+  document.getElementById('pDestinos').innerHTML=d.lista.map(function(x,i){
+    return '<button type="button" class="pill'+(DESTINOS.indexOf(x.cod)>=0?' on':'')+'" onclick="tocarDestino('+i+')">'+
+      String(x.nom).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</button>'; }).join('');
+  txt('avisoDestino', !COLOR || d.nivel==='color' ? '' :
+    (d.nivel==='grupo' ? 'La base de OPs no tiene este color: salen los destinos del grupo.'
+                       : 'La base de OPs no tiene este grupo: salen los destinos del estilo.'));
+}
+function tocarDestino(i){
+  DESTINOS=[DEST_OPC[i].cod];   /* uno solo: el que está en su programa */
+  pintarDestinos();
+}
 
 var ESPEC_SEQ=0;   /* si se cambia de grupo o etapa antes de que llegue la tabla, la respuesta vieja se descarta */
 function cargarEspec(){
@@ -2228,6 +2284,8 @@ function empezar(forzar){
   }
   else if(otro) COLOR=otro;                  // sin lista (sin señal): lo escrito manda sobre el botón
   if(!COLOR){ alert(COLS_OK ? 'Elige el color de la prenda.' : 'Elige o escribe el color de la prenda.'); return; }
+  pintarDestinos();
+  if(DEST_OK && !DESTINOS.length){ alert('Elige el destino de la prenda.'); return; }
   if(!SES.taller){
     document.getElementById('selTaller').classList.add('falta');
     alert('Elige el taller donde estás midiendo.');
@@ -3110,7 +3168,7 @@ function decidir(r){
          cab:{ estilo:PAR.estilo, grupo:grupoMed()||ESPEC.grupo||'', tipo:ESPEC.tipo,
                etapa:ESPEC.etapa||ETAPA, combo:ESPEC.combo||COMBO,
                version:ESPEC.version||'', unidad:(UNID==='cm'?'cm':'pulg'),
-               cliente:PAR.cliente||'', color:COLOR, taller:SES.taller, auditora:SES.auditora,
+               cliente:PAR.cliente||'', color:COLOR, destinoCod:DESTINOS[0]||'', taller:SES.taller, auditora:SES.auditora,
                fileId:ESPEC.fileId||'', archivo:ESPEC.archivo||'',
                tallas:Object.keys(prendas), prendas:prendas, resultado:r,
                pruebaVapor:PVAPOR, vapor:(PVAPOR?VAPOR:''), obs:(PVAPOR?String(OBS||'').trim():''),

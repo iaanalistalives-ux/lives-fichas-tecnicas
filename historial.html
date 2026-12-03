@@ -1322,6 +1322,8 @@ function partidaTxt(m){
 }
 /* Orden de corte y partida de la ficha: solo si la hoja con la que se midió los trae. */
 function datoOc(m){ var o=ocTxt(m), p=partidaTxt(m); var s=deBase(m)?' ('+SEGUN_BASE+')':''; return (o?dato('Orden de corte'+s,escTxt(o)):'')+(p?dato('Partida'+s,escTxt(p)):''); }
+/* Destino elegido al medir (03/12/2026): solo en las mediciones que lo traen */
+function datoDest(m){ return m.destino?dato('Destino',escTxt(m.destino)):''; }
 function pintarKpis(){ /* sin KPI en pantalla (pedido de Christian, 10/11/2026); se conserva la función porque el bloque de Excel la detecta */ }
 
 /* prueba de vapor (18/11/2026): medición marcada con el interruptor «PRUEBA DE VAPOR» del formulario */
@@ -1352,7 +1354,7 @@ function pintarLista(){
       var re = m.resultado==='RECHAZADO';
       h+='<div class="fila'+(re?' rech':'')+'" onclick="verDetalle(\''+m.id+'\')">'+
          '<div class="est">'+m.estilo+(m.version?'<br><span style="font-size:11px;color:var(--stone);">'+m.version+'</span>':'')+'</div>'+
-         '<div class="inf"><b>'+(m.grupo||'—')+'</b> · '+(m.color||'—')+
+         '<div class="inf"><b>'+(m.grupo||'—')+'</b> · '+(m.color||'—')+(m.destino?' · '+escTxt(m.destino):'')+
          (esVapor(m)?' · <b style="color:var(--sage);">'+etapaTxt(m)+'</b>':(m.etapa?' · '+etapaTxt(m):''))+
          '<br>'+(m.auditora||'—')+' · '+(m.taller||'—')+' · '+String(m.fecha).slice(11)+
          ((ocTxt(m)||partidaTxt(m))?'<br>'+[ocTxt(m)?'OC '+escTxt(ocTxt(m)):'',partidaTxt(m)?'Partida '+escTxt(partidaTxt(m)):''].filter(Boolean).join(' · ')+(deBase(m)?' ('+SEGUN_BASE+')':''):'')+
@@ -1808,7 +1810,7 @@ function pintarDetalle(m){
   var txFue=nFue+(nMed?' ('+(Math.round(nFue/nMed*1000)/10).toFixed(1)+'% de lo medido)':'');
   var h='<div class="panel panDatos"><div class="pt">Datos de la auditoría</div><div class="cab">'+
     dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+
-    dato('Color',m.color)+dato('Combo de ficha',m.combo||'—')+datoOc(m)+
+    dato('Color',m.color)+datoDest(m)+dato('Combo de ficha',m.combo||'—')+datoOc(m)+
     dato('Etapa',etapaTxt(m))+
     dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+
@@ -1971,7 +1973,7 @@ function pintarDetalle(m){
      «Pág. N de M». Las tablas no se parten por la mitad: un bloque entra entero en la hoja o, si tiene más filas
      que una hoja, sus filas se reparten parejo entre las hojas que necesita. La letra es la más grande (11 a
      9,5 px) que no agrega hojas. Todo se MIDE de verdad fuera de vista con el mismo ancho del papel. */
-  var datosHtml = dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+dato('Color',m.color)+
+  var datosHtml = dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+dato('Color',m.color)+datoDest(m)+
     dato('Combo de ficha',m.combo||'—')+datoOc(m)+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+dato('Resultado',m.resultado)+
     dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+(m.corregida?dato('Corregida',escTxt(m.corrFecha+' · '+m.corrPor+' · '+m.corrMotivo)):'');
