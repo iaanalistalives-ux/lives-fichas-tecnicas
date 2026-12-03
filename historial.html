@@ -795,6 +795,38 @@ html[data-tema="oscuro"] #elimCaja{background:#112A25;color:#E3ECE9;}
 html[data-tema="oscuro"] #elimCaja button{background:#0A1C19;color:#E3ECE9;border-color:#2B4A43;}
 html[data-tema="oscuro"] #elimCaja button.si{background:var(--rose);border-color:var(--rose);color:#fff;}
 @media print{ #elimFondo{display:none!important;} }
+/* Corregir una medición propia (03/12/2026, pedido de Christian) */
+#cor{position:fixed;inset:0;background:#F1F6F4;z-index:80;display:none;flex-direction:column;color:#1F2937;}
+#cor .ctop{background:var(--petrol);color:#fff;display:flex;gap:10px;align-items:center;padding:10px 16px;flex-wrap:wrap;}
+#cor .ctop .t{flex:1;min-width:150px;font-weight:800;font-size:15px;}
+#cor button{font-family:inherit;font-size:13px;font-weight:800;border-radius:6px;padding:9px 14px;cursor:pointer;border:1px solid #CBD5D1;background:#fff;color:#1F2937;}
+#cor button.si{background:var(--sage);border-color:var(--sage);color:#fff;}
+#cor button:disabled{opacity:.6;cursor:default;}
+#corCuerpo{flex:1;overflow:auto;padding:14px 16px 220px;}
+#corCuerpo .cf{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;}
+#cor label{display:block;font-size:12px;font-weight:700;}
+#cor input,#cor select,#cor textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;padding:9px;border:1px solid #CBD5D1;border-radius:6px;background:#fff;color:#1F2937;margin-top:3px;}
+#cor .ct{font-weight:800;margin:14px 0 6px;}
+#cor .cw{overflow-x:auto;background:#fff;border:1px solid #CBD5D1;border-radius:8px;padding:8px;}
+#cor table{border-collapse:collapse;font-size:13px;}
+#cor th,#cor td{padding:3px 5px;text-align:center;white-space:nowrap;}
+#cor td.d{text-align:left;white-space:normal;min-width:120px;max-width:260px;}
+#cor td button{min-width:62px;padding:8px 6px;}
+#cor td button.ok{color:#065F46;background:#ECFDF5;border-color:#10B981;}
+#cor td button.mal{color:#991B1B;background:#FEF2F2;border-color:#F43F5E;}
+#cor td button.cam{outline:3px solid #E07B00;outline-offset:-1px;}
+@media(max-width:700px){ #cor .ctop .t{flex:0 0 100%;} }
+#corErr{display:none;background:#FEF2F2;color:#991B1B;font-weight:700;font-size:13px;padding:9px 16px;}
+#corPan{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--sage);padding:12px 16px;display:none;box-shadow:0 -6px 20px rgba(0,0,0,.2);}
+#corPan .l{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+#corPan select,#corPan input{width:auto;min-width:84px;margin:0;}
+#corPan button.on{background:var(--petrol);color:#fff;border-color:var(--petrol);}
+#corSalir{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;}
+#corSalir>div{background:#fff;border-radius:10px;padding:20px;max-width:380px;}
+#corSalir .l{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;}
+.mCorr{display:inline-block;background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:5px;font-size:11px;font-weight:800;padding:1px 7px;}
+.notaCorr{font-size:12.5px;margin-top:8px;overflow-wrap:anywhere;}
+@media print{ #cor{display:none!important;} }
 #det .cuerpo{padding:16px 18px 50px;}
 .cab{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 16px;font-size:12.5px;}
 .cab div span{color:var(--stone);}
@@ -954,6 +986,18 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
   </div>
 </div></div>
 
+<div id="cor" role="dialog" aria-modal="true">
+  <div class="ctop"><div class="t" id="corTit">Corregir</div>
+    <button type="button" class="si" id="corGua" onclick="guardarCorregir()">Guardar corrección</button>
+    <button type="button" id="corCer" onclick="cerrarCorregir()">✕ Cerrar</button></div>
+  <div id="corErr"></div>
+  <div id="corCuerpo"></div>
+  <div id="corPan"></div>
+  <div id="corSalir"><div><b>¿Salir sin guardar?</b><div class="l">
+    <button type="button" onclick="document.getElementById('corSalir').style.display='none'">Seguir corrigiendo</button>
+    <button type="button" class="si" onclick="cerrarCorregir(true)">Salir sin guardar</button></div></div></div>
+</div>
+
 <div id="pun"><div class="top">
     <div><div class="t" id="punTit">Puntuación</div><div class="s" id="punSub"></div></div>
     <div class="btns"><button onclick="cerrarPun()">Cerrar</button></div>
@@ -967,6 +1011,7 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
       <button class="alt" id="btnVs" onclick="verComparativo(VS_ID)" style="display:none;">Antes vs después</button>
       <button class="alt" id="btnFigura" onclick="abrirDibujo()" style="display:none;">Ver figura</button>
       <button class="alt" id="btnFicha" onclick="verFicha()" style="display:none;">Ver ficha</button>
+      <button class="alt" id="btnCorr" onclick="abrirCorregir()" style="display:none;">Corregir</button>
       <button class="alt" id="btnElim" onclick="pedirEliminar()" style="display:none;">Eliminar</button>
       <button class="alt" onclick="imprimir()">Imprimir</button>
       <button onclick="cerrarDet()">Cerrar</button>
@@ -1278,7 +1323,7 @@ function pintarLista(){
          '<br>'+(m.auditora||'—')+' · '+(m.taller||'—')+' · '+String(m.fecha).slice(11)+
          '<br>'+m.nMedidas+' medidas · '+(m.nFuera>0
              ? '<b style="color:var(--rose);">'+m.nFuera+' fuera de tolerancia</b>'
-             : 'todas dentro de tolerancia')+'</div>'+
+             : 'todas dentro de tolerancia')+(m.corregida?' · <span class="mCorr">Corregida</span>':'')+'</div>'+
          '<div class="res '+(re?'re':'ap')+'">'+(m.resultado||'—')+'</div>'+
          '<button type="button" class="btnPunt" onclick="event.stopPropagation();verPuntuacion(\''+m.id+'\')">Puntuación</button>'+
          '</div>';
@@ -1328,7 +1373,7 @@ function verComparativo(id){
   document.getElementById('btnFicha').style.display='none';
   document.getElementById('btnFigura').style.display='none';
   document.getElementById('btnVs').style.display='none';
-  DET_MED=null; botonEliminar();
+  DET_MED=null; botonEliminar(); verPermisoCorregir();
   document.getElementById('dCuerpo').innerHTML='<div class="cargando">Buscando la otra prueba…</div>';
   document.getElementById('det').style.display='block';
   window.scrollTo(0,0);
@@ -1544,6 +1589,123 @@ function eliminarMedicion(){
     buscar();
   });
 }
+/* ---------- corregir una medición propia (03/12/2026, pedido de Christian) ----------
+   El botón sale solo si la base lo permite (`fichas_puede_corregir`: permiso, medición propia y 7 días; Christian
+   siempre). La base vuelve a comprobarlo al guardar, copia la medición anterior y recalcula la tolerancia. */
+var COR=null;
+function verPermisoCorregir(){
+  var id=DET_MED && DET_MED.id, b=document.getElementById('btnCorr'); b.style.display='none';
+  if(!id) return;
+  sbRpc('fichas_puede_corregir', {p_id:id}, function(err, r){
+    if(DET_MED && DET_MED.id===id && !err && r && r.puede===true) b.style.display='inline-block';
+  });
+}
+function attrTxt(t){ return escTxt(t).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function corDif(i){ return COR.cam.hasOwnProperty(i) ? COR.cam[i] : +COR.m.detalle[i].dif; }
+function corOk(i,v){ var t=COR.m.detalle[i].tol; return Math.abs(v)<=((typeof t==='number')?t:0)+1e-9; }
+function corTxt(v){ return Math.abs(v)<1e-9 ? 'OK' : (v>0?'+':'−')+fmtMed(Math.abs(v)); }
+function abrirCorregir(){
+  if(!DET_MED) return;
+  var m=DET_MED; COR={m:m, cam:{}, i:null};
+  UNID=(m.unidad==='cm')?'cm':'pulg';
+  var tal=Array.prototype.map.call(document.getElementById('fTaller').options,function(o){ return [o.value,o.textContent]; }).filter(function(o){ return o[0]; });
+  if(!tal.some(function(o){ return o[0]===m.taller; })) tal.unshift([m.taller,m.taller]);
+  var vistos={}, cols=[];
+  (MEDS_TODAS||[]).forEach(function(x){ if(x.estilo===m.estilo && x.color && !vistos[x.color]){ vistos[x.color]=1; cols.push(x.color); } });
+  var h='<div class="cf"><label>Taller<select id="corTal">'+tal.map(function(o){ return '<option value="'+attrTxt(o[0])+'"'+(o[0]===m.taller?' selected':'')+'>'+escTxt(o[1])+'</option>'; }).join('')+'</select></label>'+
+    '<label>Color<input id="corCol" maxlength="80" list="corCols" autocomplete="off" value="'+attrTxt(m.color||'')+'"><datalist id="corCols">'+cols.map(function(c){ return '<option value="'+attrTxt(c)+'">'; }).join('')+'</datalist></label>'+
+    '<label>Resultado<select id="corRes">'+['APROBADO','RECHAZADO'].map(function(x){ return '<option'+(x===m.resultado?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label></div>'+
+    '<label>Motivo de la corrección (obligatorio)<textarea id="corMot" rows="2" maxlength="500"></textarea></label>'+
+    (esVapor(m)?'<label style="margin-top:8px;">Comentario de la prueba de vapor<textarea id="corObs" rows="2" maxlength="1000">'+escTxt(m.obs||'')+'</textarea></label>':'');
+  var desc={}, ord=[], porT={};
+  ((m.espec&&m.espec.puntos)||[]).forEach(function(p){ desc[p.cod]=p.desc||''; ord.push(p.cod); });
+  (m.detalle||[]).forEach(function(d,i){ (porT[d.talla]=porT[d.talla]||[]).push(i); if(ord.indexOf(d.cod)<0) ord.push(d.cod); });
+  Object.keys(porT).forEach(function(t){
+    var ix={}, pr=[];
+    porT[t].forEach(function(i){ var d=m.detalle[i]; ix[d.cod+'|'+d.prenda]=i; if(pr.indexOf(d.prenda)<0) pr.push(d.prenda); });
+    pr.sort(function(a,b){ return a-b; });
+    h+='<div class="ct">Talla '+escTxt(t)+'</div><div class="cw"><table><thead><tr><th>Cód.</th><th></th>'+pr.map(function(p){ return '<th>P'+escTxt(p)+'</th>'; }).join('')+'</tr></thead><tbody>';
+    ord.forEach(function(c){
+      if(!pr.some(function(p){ return ix.hasOwnProperty(c+'|'+p); })) return;
+      h+='<tr><td><b>'+escTxt(c)+'</b></td><td class="d">'+escTxt(desc[c]||'')+'</td>'+pr.map(function(p){
+        var i=ix[c+'|'+p]; return i===undefined?'<td>—</td>':'<td><button type="button" id="corB'+i+'" onclick="corTocar('+i+')"></button></td>'; }).join('')+'</tr>';
+    });
+    h+='</tbody></table></div>';
+  });
+  document.getElementById('corTit').textContent='Corregir · '+m.estilo+' · '+(m.grupo||'');
+  document.getElementById('corCuerpo').innerHTML=h;
+  (m.detalle||[]).forEach(function(d,i){ corPinta(i); });
+  corError(''); document.getElementById('corPan').style.display='none'; document.getElementById('corSalir').style.display='none';
+  document.getElementById('corGua').disabled=false; document.getElementById('corGua').textContent='Guardar corrección';
+  document.getElementById('cor').style.display='flex'; document.getElementById('corCuerpo').scrollTop=0;
+}
+function corError(t){ var e=document.getElementById('corErr'); e.textContent=t||''; e.style.display=t?'block':'none'; }
+function corPinta(i){
+  var b=document.getElementById('corB'+i); if(!b) return;
+  var v=corDif(i); b.textContent=corTxt(v);
+  b.className=(corOk(i,v)?'ok':'mal')+(COR.cam.hasOwnProperty(i)?' cam':'');
+}
+function corTocar(i){
+  var d=COR.m.detalle[i], v=corDif(i), a=Math.abs(v), p=document.getElementById('corPan'), h='';
+  COR.i=i; COR.neg=v<0;
+  h='<b>'+escTxt(d.cod)+' · Talla '+escTxt(d.talla)+' · Prenda '+escTxt(d.prenda)+'</b> · Ficha '+fmtMed(d.esp)+(typeof d.tol==='number'?' · Tol. ± '+fmtMed(d.tol):'')+
+    '<div class="l"><button type="button" onclick="corPoner(0)">OK exacto</button>'+
+    '<button type="button" id="corMas" onclick="corSigno(false)">+</button><button type="button" id="corMen" onclick="corSigno(true)">−</button>';
+  if(esCm()) h+='<input id="corNum" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="'+(Math.round(a*100)/100)+'">';
+  else{
+    var n=Math.round(a*16), e=Math.floor(n/16), f=n%16, k;
+    h+='<select id="corEnt">'; for(k=0;k<=Math.max(20,e);k++) h+='<option value="'+k+'"'+(k===e?' selected':'')+'>'+k+'</option>';
+    h+='</select><select id="corFra">'; for(k=0;k<16;k++) h+='<option value="'+k+'"'+(k===f?' selected':'')+'>'+(k?aFrac(k/16):'0/16')+'</option>'; h+='</select>';
+  }
+  h+='<button type="button" class="si" onclick="corAplicar()">Poner</button><button type="button" onclick="corCerrarPan()">Cancelar</button></div>';
+  p.innerHTML=h; p.style.display='block'; corSigno(COR.neg);
+}
+function corSigno(neg){ COR.neg=neg; document.getElementById('corMas').className=neg?'':'on'; document.getElementById('corMen').className=neg?'on':''; }
+function corCerrarPan(){ COR.i=null; document.getElementById('corPan').style.display='none'; }
+function corAplicar(){
+  var v;
+  if(esCm()){ v=parseFloat(String(document.getElementById('corNum').value).replace(',','.')); if(isNaN(v)||v<0||v>100){ corError('Escribe una diferencia válida.'); return; } v=Math.round(v*100)/100; }
+  else v=(+document.getElementById('corEnt').value)+(+document.getElementById('corFra').value)/16;
+  corPoner(COR.neg&&v?-v:v);
+}
+function corPoner(v){
+  var i=COR.i; if(i===null) return; corError('');
+  if(Math.abs(v-(+COR.m.detalle[i].dif))<1e-9) delete COR.cam[i]; else COR.cam[i]=v;
+  corPinta(i); corCerrarPan();
+}
+function corVal(id){ var e=document.getElementById(id); return e?e.value.trim():null; }
+function corDatos(){
+  var m=COR.m, o={version:m.nCorr||0, medidas:Object.keys(COR.cam).map(function(i){ var d=m.detalle[i]; return {talla:d.talla, prenda:d.prenda, cod:d.cod, dif:COR.cam[i]}; })};
+  if(corVal('corTal')!==m.taller) o.taller=corVal('corTal');
+  if(corVal('corCol').toUpperCase()!==String(m.color||'').trim().toUpperCase()) o.color=corVal('corCol');
+  if(corVal('corRes')!==m.resultado) o.resultado=corVal('corRes');
+  if(corVal('corObs')!==null && corVal('corObs')!==String(m.obs||'').replace(/\r\n/g,'\n').trim()) o.obs=corVal('corObs');
+  return o;
+}
+function corHay(){ if(!COR) return false; var o=corDatos(); return o.medidas.length>0 || Object.keys(o).length>2; }
+window.lsTrabajoPendiente=function(){ try{ return !!COR && (corHay() || !!corVal('corMot')); }catch(e){ return false; } };
+function cerrarCorregir(fuerza){
+  if(document.getElementById('corCer').disabled) return;
+  if(!fuerza && window.lsTrabajoPendiente()){ document.getElementById('corSalir').style.display='flex'; return; }
+  COR=null; document.getElementById('cor').style.display='none'; document.getElementById('corCuerpo').innerHTML='';
+}
+function guardarCorregir(){
+  if(!COR) return;
+  if(COR.i!==null){ corError('Toca «Poner» o «Cancelar» en la medida que estás cambiando.'); return; }
+  if(!corHay()){ corError('No cambiaste nada.'); return; }
+  if(!corVal('corCol')){ corError('Falta el color.'); return; }
+  if(corVal('corMot').length<5){ corError('Escribe el motivo de la corrección.'); document.getElementById('corMot').focus(); return; }
+  var g=document.getElementById('corGua'), c=document.getElementById('corCer'), id=COR.m.id;
+  g.disabled=true; c.disabled=true; g.textContent='Guardando…'; corError('');
+  sbEscribir('fichas_corregir_medicion', {p_id:id, p_datos:corDatos(), p_motivo:corVal('corMot')}).then(function(r){
+    g.disabled=false; c.disabled=false; g.textContent='Guardar corrección';
+    if(!r || r.ok!==true){ corError((r&&r.error)||'No se pudo guardar. Revisa tu señal y vuelve a intentar.'); return; }
+    cerrarCorregir(true); verDetalle(id); buscar();
+  });
+}
+function notaCorr(m){
+  return m.corregida ? '<div class="notaCorr"><span class="mCorr">Corregida</span> por '+escTxt(m.corrPor)+' · '+escTxt(m.corrFecha)+' · Motivo: '+escTxt(m.corrMotivo)+'</div>' : '';
+}
 /* Puntuación de una medición (30/11/2026, pedido de Christian): botón en cada fila; abre la pantalla
    Puntuación de medidas solo con esa medición (?medicion=), en una ventana de esta misma página, con su Excel. */
 function verPuntuacion(id){
@@ -1562,7 +1724,7 @@ function cerrarPun(){
 }
 document.addEventListener('keydown',function(e){ if(e.key==='Escape' && document.getElementById('pun').style.display==='flex') cerrarPun(); });
 function cerrarDet(){
-  DET_MED=null; botonEliminar();
+  DET_MED=null; botonEliminar(); verPermisoCorregir();
   document.getElementById('det').style.display='none';
   /* abierta desde el dashboard (dentro de su ventana): al cerrar la hoja se avisa al dashboard para que cierre la ventana */
   if(paramDe('hoja') && window.parent!==window){ try{ window.parent.postMessage({tipo:'lives-medidas-cerrar-hoja'}, location.origin); }catch(e){} }
@@ -1581,7 +1743,7 @@ function pintarDetalle(m){
      separados, cada uno con su hoja; el botón sale solo DENTRO de la hoja de una prueba de vapor que
      tiene pareja, sea la de antes o la de después. La pareja se busca entre todas las del estilo. */
   VS_ID=''; VS_EST=m.estilo||'';
-  DET_MED=m; botonEliminar(); verPermisoEliminar();
+  DET_MED=m; botonEliminar(); verPermisoEliminar(); verPermisoCorregir();
   document.getElementById('btnVs').style.display='none';
   if(esVapor(m)){
     var idH=m.id;
@@ -1617,7 +1779,7 @@ function pintarDetalle(m){
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+
     dato('Resultado',m.resultado)+
     dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+
-    '</div></div>';
+    '</div>'+notaCorr(m)+'</div>';
 
   // agrupar por talla
   var porTalla={};
@@ -1777,7 +1939,7 @@ function pintarDetalle(m){
   var datosHtml = dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+dato('Color',m.color)+
     dato('Combo de ficha',m.combo||'—')+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+dato('Resultado',m.resultado)+
-    dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue);
+    dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+(m.corregida?dato('Corregida',escTxt(m.corrFecha+' · '+m.corrPor+' · '+m.corrMotivo)):'');
   var obsTxt = (esVapor(m) && String(m.obs||'').trim()) ? '<div class="pObs"><b>Comentario de la prueba de vapor</b>'+escTxt(m.obs)+'</div>' : '';
   PAPEL_ARMAR=function(){
     var cont=document.getElementById('dCuerpo'); if(!cont) return;
