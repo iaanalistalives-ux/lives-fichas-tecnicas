@@ -1640,6 +1640,12 @@ function subirUna(file){
   }).catch(function(e){ return { nombre:file.name, ok:false, error:String(e.message||e) }; });
 }
 var SUBIENDO=false;
+/* Subida, lectura o corrección a medias: lo consulta la ventana «+ Subir fichas» del buscador al cerrar (solo lee). */
+var LS_SUBIO=false, LS_EDITO=false;
+window.lsTrabajoPendiente=function(){
+  var m=document.getElementById('btnMasivo'), g=document.querySelector('.confirmar .btn');
+  return SUBIENDO || LS_SUBIO || LS_EDITO || !!(m && m.disabled) || !!(g && g.textContent==='Guardando…');
+};
 function subirFichas(lista){
   var files=[].slice.call(lista||[]).filter(function(f){ return /\.pdf$/i.test(f.name) || f.type==='application/pdf'; });
   var zona=document.getElementById('zonaSubir'), txtZ=document.getElementById('zonaTxt'), res=document.getElementById('zonaRes');
@@ -1654,7 +1660,7 @@ function subirFichas(lista){
       txtZ.textContent = bien.length+' ficha(s) subidas'+(mal.length?' · '+mal.length+' con problema':'')+
                          '. Ahora se leen sus tablas solas.';
       res.innerHTML = mal.map(function(x){ return '<div class="zErr"><b>'+esc(x.nombre)+'</b>: '+esc(x.error)+'</div>'; }).join('');
-      if(bien.length){ PRIMERA=true; entrar(); }        // recarga el índice y lee las tablas nuevas
+      if(bien.length){ PRIMERA=true; LS_SUBIO=true; setTimeout(function(){ LS_SUBIO=false; }, 20000); entrar(); }        // recarga el índice y lee las tablas nuevas
       return;
     }
     var f=files[i++];
@@ -2068,6 +2074,7 @@ var ESPERA_BYTES=60000;      // un PDF que no llega en 1 min se reintenta una ve
 var ERROR_BORRADO='';
 var FALLOS_BAJADA=0;
 function procesarPendientes(forzar){
+  LS_SUBIO=false;
   ERROR_BORRADO='';
   var todos = archivosConMedidas().filter(function(a){ return a.base; });
   var faltan;
@@ -2174,6 +2181,7 @@ function procesarPendientes(forzar){
 }
 
 function abrirDeDrive(id, nombre){
+  LS_EDITO=false;
   error('');
   document.getElementById('fname').textContent=nombre;
   document.getElementById('salida').innerHTML='<div class="cargando">Descargando la ficha…</div>';
@@ -2223,7 +2231,7 @@ function error(m){
 function reiniciar(){
   document.getElementById('salida').innerHTML='';
   document.getElementById('bar').style.display='none';
-  drop.style.display='block'; inp.value=''; error(''); TABLA=null;
+  drop.style.display='block'; inp.value=''; error(''); TABLA=null; LS_EDITO=false;
 }
 
 function procesar(file){
@@ -2595,6 +2603,7 @@ function editar(td){
   inp.addEventListener('blur', function(){ cerrar(true); });
 }
 function recontar(fi){
+  LS_EDITO=true;
   var f=TABLA.filas[fi], vac=0, ile=0;
   TABLA.orden.forEach(function(c){
     var v=f.vals[c];
@@ -2617,6 +2626,7 @@ function confirmar(){
     SES.nombre, function(r){
       btn.disabled=false; btn.textContent='La tabla es correcta';
       if(!r || !r.ok){ error((r&&r.error)||'No se pudo guardar.'); return; }
+      LS_EDITO=false;
       if(ARCH){ quitarRevisar(ARCH.id); anotarArchivo(ARCH.nombre); }
       var ok=document.getElementById('ok');
       ok.textContent='Tabla guardada. Ya está disponible para las auditoras.';
