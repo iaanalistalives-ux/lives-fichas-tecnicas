@@ -939,7 +939,7 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
       <div><span class="lbl">Grupo</span><input class="txt" id="fGrupo" placeholder="Ej. PAK-135"></div>
       <div><span class="lbl">Taller</span><select class="txt" id="fTaller"><option value="">Todos</option></select></div>
       <div><span class="lbl">Auditora</span><select class="txt" id="fAud"><option value="">Todas</option></select></div>
-      <div><span class="lbl">Tipo de proceso</span><select class="txt" id="fProc" onchange="buscar()"><option value="">Todos</option><option value="CORTE">Corte</option><option value="ANTES_VAPOR">Antes de vapor</option><option value="TERMINADA">Prenda terminada</option><option value="VAPOR">Prueba de vapor</option></select></div>
+      <div><span class="lbl">Tipo de proceso</span><select class="txt" id="fProc" onchange="buscar()"><option value="">Todos</option><option value="CORTE">Corte</option><option value="ANTES_VAPOR">Antes de vapor</option><option value="DESPUES_VAPOR">Después de vapor</option><option value="TERMINADA">Prenda terminada</option></select></div>
       <div><span class="lbl">Orden de corte</span><select class="txt" id="fOc" onchange="document.getElementById('fPart').value='';buscar()"><option value="">Todas</option></select></div>
       <div><span class="lbl">Partida</span><select class="txt" id="fPart" onchange="buscar()"><option value="">Todas</option></select></div>
       <div><span class="lbl">Desde</span><input class="txt" type="date" id="fDesde"></div>
@@ -1288,9 +1288,9 @@ function buscar(){
        el antes y el después cada uno en su fila; el comparativo se abre desde la hoja */
     if(fv==='VS') MEDS=MEDS.filter(function(m){ return esVapor(m) && !!parVapor(m, MEDS_TODAS); });
     else if(fv) MEDS=MEDS.filter(function(m){ return fv==='S' ? esVapor(m) : !esVapor(m); });
-    /* Tipo de proceso y partida u orden de corte (03/12/2026, pedido de Christian). El proceso es el mismo que dice la fila. */
+    /* Tipo de proceso y partida u orden de corte (03/12/2026, pedido de Christian). Cada medición cae en un solo proceso (procesoDe). */
     var fp=document.getElementById('fProc').value;
-    if(fp) MEDS=MEDS.filter(function(m){ return fp==='VAPOR' ? esVapor(m) : (!esVapor(m) && m.etapa===fp); });
+    if(fp) MEDS=MEDS.filter(function(m){ return procesoDe(m)===fp; });
     /* Orden de corte y partida para elegir (04/12/2026, pedido de Christian; antes una casilla para escribir):
        las opciones salen de lo encontrado con los demás filtros; las partidas, de la orden elegida. */
     var fo=document.getElementById('fOc').value, fpa=document.getElementById('fPart').value;
@@ -1353,6 +1353,8 @@ function pintarKpis(){ /* sin KPI en pantalla (pedido de Christian, 10/11/2026);
 /* prueba de vapor (18/11/2026): medición marcada con el interruptor «PRUEBA DE VAPOR» del formulario */
 var NOM_VAPOR={ ANTES:'Antes de vapor', DESPUES:'Después de vapor' };
 function esVapor(m){ return !!(m && (m.pruebaVapor===true || m.pruebaVapor==='true')); }
+/* Tipo de proceso para el filtro: una prueba de vapor cuenta como antes o después de vapor (03/12/2026, pedido de Christian). */
+function procesoDe(m){ return esVapor(m) ? (m.vapor==='DESPUES'?'DESPUES_VAPOR':(m.vapor==='ANTES'?'ANTES_VAPOR':'')) : String(m.etapa||''); }
 function etapaTxt(m){
   if(esVapor(m)) return 'Prueba de vapor'+(NOM_VAPOR[m.vapor]?' · '+NOM_VAPOR[m.vapor]:'');
   return NOM_ETAPA[m.etapa]||m.etapa||'';
