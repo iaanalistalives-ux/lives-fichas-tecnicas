@@ -1308,16 +1308,20 @@ function coloresHoja(m){
   return l.map(function(x){ return x.replace(/^[\s–—-]+|[\s–—-]+$/g,''); }).filter(function(x){ return /[A-ZÑ]{3}/i.test(x); });
 }
 function ocVale(m){ var l=coloresHoja(m); return !l.length || l.some(function(x){ return colorEs(m.color,x); }); }
-function ocTxt(m){ return ocVale(m) ? String(m.ocorte||'') : ''; }
+function ocTxt(m){ return ocVale(m) ? String(m.ocorte||'') : String(m.ocorteBase||''); }
+/* El color no está en la hoja: la orden y la partida salen de la base de partidas por estilo, grupo y color (Fi16), rotuladas aparte.
+   Si la base no las tiene, van vacías. */
+function deBase(m){ return !ocVale(m) && !!(m.ocorteBase||m.partidaBase); }
+var SEGUN_BASE='según base de partidas';
 /* Cuando la ficha pone la partida junto a cada color ("WHITE 26-776122 // BLACK 26-776120"), sale solo la del color medido. */
 function partidaTxt(m){
-  if(!ocVale(m)) return '';
+  if(!ocVale(m)) return String(m.partidaBase||'');
   var p=String(m.partida||'');
   if(!/[A-ZÑ]{3}\s+\S*\d{4}/i.test(p)) return p;
   return p.split(' // ').filter(function(x){ return colorEs(m.color, x.replace(/\s+\S*\d{4}.*$/,'')); }).join(' // ');
 }
 /* Orden de corte y partida de la ficha: solo si la hoja con la que se midió los trae. */
-function datoOc(m){ var o=ocTxt(m), p=partidaTxt(m); return (o?dato('Orden de corte',escTxt(o)):'')+(p?dato('Partida',escTxt(p)):''); }
+function datoOc(m){ var o=ocTxt(m), p=partidaTxt(m); var s=deBase(m)?' ('+SEGUN_BASE+')':''; return (o?dato('Orden de corte'+s,escTxt(o)):'')+(p?dato('Partida'+s,escTxt(p)):''); }
 function pintarKpis(){ /* sin KPI en pantalla (pedido de Christian, 10/11/2026); se conserva la función porque el bloque de Excel la detecta */ }
 
 /* prueba de vapor (18/11/2026): medición marcada con el interruptor «PRUEBA DE VAPOR» del formulario */
@@ -1351,7 +1355,7 @@ function pintarLista(){
          '<div class="inf"><b>'+(m.grupo||'—')+'</b> · '+(m.color||'—')+
          (esVapor(m)?' · <b style="color:var(--sage);">'+etapaTxt(m)+'</b>':(m.etapa?' · '+etapaTxt(m):''))+
          '<br>'+(m.auditora||'—')+' · '+(m.taller||'—')+' · '+String(m.fecha).slice(11)+
-         ((ocTxt(m)||partidaTxt(m))?'<br>'+[ocTxt(m)?'OC '+escTxt(ocTxt(m)):'',partidaTxt(m)?'Partida '+escTxt(partidaTxt(m)):''].filter(Boolean).join(' · '):'')+
+         ((ocTxt(m)||partidaTxt(m))?'<br>'+[ocTxt(m)?'OC '+escTxt(ocTxt(m)):'',partidaTxt(m)?'Partida '+escTxt(partidaTxt(m)):''].filter(Boolean).join(' · ')+(deBase(m)?' ('+SEGUN_BASE+')':''):'')+
          '<br>'+m.nMedidas+' medidas · '+(m.nFuera>0
              ? '<b style="color:var(--rose);">'+m.nFuera+' fuera de tolerancia</b>'
              : 'todas dentro de tolerancia')+(m.corregida?' · <span class="mCorr">Corregida</span>':'')+'</div>'+
