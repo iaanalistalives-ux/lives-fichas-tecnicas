@@ -1785,6 +1785,33 @@ arrancar();
      Cómo pinta: traduce los colores propios de cada pantalla a la paleta oscura LIVES (fondos, tarjetas, textos, bordes,
      sombras, etiquetas y gráficos), con los colores de marca y de semáforo ajustados a mano para que se lean bien.
      Imprimir, PDF, imágenes de gráficos y Excel salen siempre en claro. No cambia datos, cálculos ni guardados. ===== -->
+<style id="lsManCss">@media (hover:hover) and (pointer:fine){.lsMano{cursor:grab}.lsMano.lsManoOn,.lsMano.lsManoOn *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}}</style>
+<script id="lsManJs">(function(){
+  /* Manito (03/12/2026, pedido de Christian): en PC, una hoja que se desplaza de lado se arrastra con el mouse
+     desde cualquier punto, sin bajar hasta la barra. Celular sigue igual (se arrastra con el dedo). */
+  if(!window.matchMedia || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  var SEL='.tw,.pScroll,#dibujo .dCaja', el=null, x0=0, y0=0, s0=0, t0=0, mov=false;
+  function caja(t){ var c=t&&t.closest?t.closest(SEL):null; return c&&(c.scrollWidth>c.clientWidth+2||(c.classList.contains('dCaja')&&c.scrollHeight>c.clientHeight+2))?c:null; }
+  document.addEventListener('mouseover',function(e){ var t=e.target&&e.target.closest?e.target.closest(SEL):null; if(t) t.classList.toggle('lsMano',!!caja(t)); });
+  document.addEventListener('mousedown',function(e){
+    mov=false; if(e.button!==0 || e.target.closest('input,select,textarea')) return;
+    el=caja(e.target); if(!el) return;
+    var r=el.getBoundingClientRect(); if(e.clientY>r.top+el.clientTop+el.clientHeight || e.clientX>r.left+el.clientLeft+el.clientWidth){ el=null; return; }   /* la barra misma */
+    x0=e.clientX; y0=e.clientY; s0=el.scrollLeft; t0=el.scrollTop;
+  });
+  window.addEventListener('mousemove',function(e){
+    if(!el) return; if(!e.buttons){ soltar(); return; }
+    var dx=e.clientX-x0, dy=e.clientY-y0;
+    if(!mov && Math.abs(dx)<5 && !(el.classList.contains('dCaja') && Math.abs(dy)>=5)) return;
+    mov=true; el.classList.add('lsManoOn'); el.scrollLeft=s0-dx; if(el.classList.contains('dCaja')) el.scrollTop=t0-dy;
+    e.preventDefault();
+  });
+  function soltar(){ if(el) el.classList.remove('lsManoOn'); el=null; if(mov) setTimeout(function(){ mov=false; },0); }
+  window.addEventListener('mouseup',soltar);
+  document.addEventListener('dragstart',function(e){ if(el) e.preventDefault(); });
+  document.addEventListener('selectstart',function(e){ if(el && mov) e.preventDefault(); });
+  document.addEventListener('click',function(e){ if(mov){ e.stopPropagation(); e.preventDefault(); mov=false; } },true);   /* arrastrar no es tocar */
+})();</script>
 <style id="lsTemaCss">
 html[data-tema="oscuro"]{color-scheme:dark;background:#0A1C19}
 html[data-tema="oscuro"] ::selection{background:#0F7A5A;color:#fff}

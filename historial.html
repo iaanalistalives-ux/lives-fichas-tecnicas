@@ -937,6 +937,8 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
       <div><span class="lbl">Grupo</span><input class="txt" id="fGrupo" placeholder="Ej. PAK-135"></div>
       <div><span class="lbl">Taller</span><select class="txt" id="fTaller"><option value="">Todos</option></select></div>
       <div><span class="lbl">Auditora</span><select class="txt" id="fAud"><option value="">Todas</option></select></div>
+      <div><span class="lbl">Tipo de proceso</span><select class="txt" id="fProc" onchange="buscar()"><option value="">Todos</option><option value="CORTE">Corte</option><option value="ANTES_VAPOR">Antes de vapor</option><option value="TERMINADA">Prenda terminada</option><option value="VAPOR">Prueba de vapor</option></select></div>
+      <div><span class="lbl">Partida u OC</span><input class="txt" id="fOc" placeholder="Ej. 26-560082 o 51891" title="Partida u orden de corte"></div>
       <div><span class="lbl">Desde</span><input class="txt" type="date" id="fDesde"></div>
       <div><span class="lbl">Hasta</span><input class="txt" type="date" id="fHasta"></div>
       <div><span class="lbl">Prueba de vapor</span><select class="txt" id="fVapor" onchange="buscar()"><option value="">Todas</option><option value="S">Solo pruebas</option><option value="VS">Con antes vs después</option><option value="N">Sin pruebas</option></select></div>
@@ -1257,6 +1259,7 @@ function limpiar(){
   ['fEstilo','fGrupo','fDesde','fHasta'].forEach(function(i){ document.getElementById(i).value=''; });
   document.getElementById('fTaller').value=''; document.getElementById('fAud').value='';
   document.getElementById('fVapor').value='';
+  document.getElementById('fProc').value=''; document.getElementById('fOc').value='';
   buscar();
 }
 
@@ -1282,12 +1285,28 @@ function buscar(){
        el antes y el después cada uno en su fila; el comparativo se abre desde la hoja */
     if(fv==='VS') MEDS=MEDS.filter(function(m){ return esVapor(m) && !!parVapor(m, MEDS_TODAS); });
     else if(fv) MEDS=MEDS.filter(function(m){ return fv==='S' ? esVapor(m) : !esVapor(m); });
+    /* Tipo de proceso y partida u orden de corte (03/12/2026, pedido de Christian). El proceso es el mismo que dice la fila. */
+    var fp=document.getElementById('fProc').value, fo=llaveOc(document.getElementById('fOc').value);
+    if(fp) MEDS=MEDS.filter(function(m){ return fp==='VAPOR' ? esVapor(m) : (!esVapor(m) && m.etapa===fp); });
+    if(fo) MEDS=MEDS.filter(function(m){ return trozosOc(partidaTxt(m)).concat(trozosOc(m.ocorte)).some(function(x){ return x.indexOf(fo)>=0; }); });
     pintarKpis(); pintarLista();
     document.getElementById('sync').textContent=
       'Actualizado '+new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
   });
 }
 
+/* Sin guiones ni espacios y con la letra O como cero: en las fichas la misma partida sale 26-O7078 o 26-07078. */
+function llaveOc(t){ return String(t||'').toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9]/g,''); }
+function trozosOc(t){ return String(t||'').split(/[\s\/]+/).reduce(function(a,x){ return a.concat(/^\d{5}(-\d+)+$/.test(x)?x.split('-'):[x]); },[]).map(llaveOc).filter(Boolean); }
+/* Orden de corte y partida de la ficha: solo si la hoja con la que se midió los trae. */
+/* Cuando la ficha pone la partida junto a cada color ("WHITE 26-776122 // BLACK 26-776120"), sale solo la del color medido. */
+function partidaTxt(m){
+  var p=String(m.partida||''), col=normNombre(m.color||'');
+  if(!col || !/[A-ZÑ]{3}/i.test(p)) return p;
+  var mias=p.split(' // ').filter(function(x){ return normNombre(x.replace(/\s+\S*\d{4}.*$/,''))===col; });
+  return mias.length ? mias.join(' // ') : p;
+}
+function datoOc(m){ return (m.ocorte?dato('Orden de corte',escTxt(m.ocorte)):'')+(m.partida?dato('Partida',escTxt(partidaTxt(m))):''); }
 function pintarKpis(){ /* sin KPI en pantalla (pedido de Christian, 10/11/2026); se conserva la función porque el bloque de Excel la detecta */ }
 
 /* prueba de vapor (18/11/2026): medición marcada con el interruptor «PRUEBA DE VAPOR» del formulario */
@@ -1307,7 +1326,7 @@ function pintarLista(){
   /* Regla 500 (12/10/2026): sin filtros se dibujan solo las 500 mediciones más recientes;
      con cualquier filtro, todas. Los KPI usan todas. Orden: la más reciente arriba. */
   var orden=MEDS.slice().sort(function(a,b){ return String(b.fecha||'').localeCompare(String(a.fecha||'')); });
-  var sinFiltro=['fEstilo','fGrupo','fTaller','fAud','fDesde','fHasta','fVapor'].every(function(i){ return !String(document.getElementById(i).value||'').trim(); });
+  var sinFiltro=['fEstilo','fGrupo','fTaller','fAud','fDesde','fHasta','fVapor','fProc','fOc'].every(function(i){ return !String(document.getElementById(i).value||'').trim(); });
   var ver=sinFiltro ? orden.slice(0,500) : orden;
   var dias={};
   ver.forEach(function(m){ (dias[String(m.fecha).slice(0,10)]=dias[String(m.fecha).slice(0,10)]||[]).push(m); });
@@ -1321,6 +1340,7 @@ function pintarLista(){
          '<div class="inf"><b>'+(m.grupo||'—')+'</b> · '+(m.color||'—')+
          (esVapor(m)?' · <b style="color:var(--sage);">'+etapaTxt(m)+'</b>':(m.etapa?' · '+etapaTxt(m):''))+
          '<br>'+(m.auditora||'—')+' · '+(m.taller||'—')+' · '+String(m.fecha).slice(11)+
+         ((m.ocorte||m.partida)?'<br>'+(m.ocorte?'OC '+escTxt(m.ocorte):'')+(m.ocorte&&m.partida?' · ':'')+(m.partida?'Partida '+escTxt(partidaTxt(m)):''):'')+
          '<br>'+m.nMedidas+' medidas · '+(m.nFuera>0
              ? '<b style="color:var(--rose);">'+m.nFuera+' fuera de tolerancia</b>'
              : 'todas dentro de tolerancia')+(m.corregida?' · <span class="mCorr">Corregida</span>':'')+'</div>'+
@@ -1773,7 +1793,7 @@ function pintarDetalle(m){
   var txFue=nFue+(nMed?' ('+(Math.round(nFue/nMed*1000)/10).toFixed(1)+'% de lo medido)':'');
   var h='<div class="panel panDatos"><div class="pt">Datos de la auditoría</div><div class="cab">'+
     dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+
-    dato('Color',m.color)+dato('Combo de ficha',m.combo||'—')+
+    dato('Color',m.color)+dato('Combo de ficha',m.combo||'—')+datoOc(m)+
     dato('Etapa',etapaTxt(m))+
     dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+
@@ -1937,7 +1957,7 @@ function pintarDetalle(m){
      que una hoja, sus filas se reparten parejo entre las hojas que necesita. La letra es la más grande (11 a
      9,5 px) que no agrega hojas. Todo se MIDE de verdad fuera de vista con el mismo ancho del papel. */
   var datosHtml = dato('Estilo',m.estilo)+dato('Grupo',m.grupo)+dato('Cliente',m.cliente)+dato('Color',m.color)+
-    dato('Combo de ficha',m.combo||'—')+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
+    dato('Combo de ficha',m.combo||'—')+datoOc(m)+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+dato('Resultado',m.resultado)+
     dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+(m.corregida?dato('Corregida',escTxt(m.corrFecha+' · '+m.corrPor+' · '+m.corrMotivo)):'');
   var obsTxt = (esVapor(m) && String(m.obs||'').trim()) ? '<div class="pObs"><b>Comentario de la prueba de vapor</b>'+escTxt(m.obs)+'</div>' : '';
@@ -2262,6 +2282,33 @@ arrancar();
 <script id="lsSbJs">(function(){try{var h=document.querySelector(".header");if(!h)return;h.setAttribute("data-ls-sin-barra","");var m=[];["quienHd"].forEach(function(i){var e=document.getElementById(i);if(e&&h.contains(e))m.push(e);});Array.prototype.forEach.call(h.querySelectorAll("a,button,select,input"),function(e){if(!m.some(function(x){return x===e||x.contains(e);}))m.push(e);});m=m.filter(function(e){return !m.some(function(x){return x!==e&&x.contains(e);});});if(!m.length)return;m.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1;});var b=document.createElement("div");b.className="lsSinBarra";m.forEach(function(e){b.appendChild(e);});h.parentNode.insertBefore(b,h);}catch(e){}})();</script>
 <!-- ===== fin lives-sin-barra v1 ===== -->
 
+<style id="lsManCss">@media (hover:hover) and (pointer:fine){.lsMano{cursor:grab}.lsMano.lsManoOn,.lsMano.lsManoOn *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}}</style>
+<script id="lsManJs">(function(){
+  /* Manito (03/12/2026, pedido de Christian): en PC, una hoja que se desplaza de lado se arrastra con el mouse
+     desde cualquier punto, sin bajar hasta la barra. Celular sigue igual (se arrastra con el dedo). */
+  if(!window.matchMedia || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  var SEL='#det .tw,#cor .cw,#dibujo .dCaja', el=null, x0=0, y0=0, s0=0, t0=0, mov=false;
+  function caja(t){ var c=t&&t.closest?t.closest(SEL):null; return c&&(c.scrollWidth>c.clientWidth+2||(c.classList.contains('dCaja')&&c.scrollHeight>c.clientHeight+2))?c:null; }
+  document.addEventListener('mouseover',function(e){ var t=e.target&&e.target.closest?e.target.closest(SEL):null; if(t) t.classList.toggle('lsMano',!!caja(t)); });
+  document.addEventListener('mousedown',function(e){
+    mov=false; if(e.button!==0 || e.target.closest('input,select,textarea')) return;
+    el=caja(e.target); if(!el) return;
+    var r=el.getBoundingClientRect(); if(e.clientY>r.top+el.clientTop+el.clientHeight || e.clientX>r.left+el.clientLeft+el.clientWidth){ el=null; return; }   /* la barra misma */
+    x0=e.clientX; y0=e.clientY; s0=el.scrollLeft; t0=el.scrollTop;
+  });
+  window.addEventListener('mousemove',function(e){
+    if(!el) return; if(!e.buttons){ soltar(); return; }
+    var dx=e.clientX-x0, dy=e.clientY-y0;
+    if(!mov && Math.abs(dx)<5 && !(el.classList.contains('dCaja') && Math.abs(dy)>=5)) return;
+    mov=true; el.classList.add('lsManoOn'); el.scrollLeft=s0-dx; if(el.classList.contains('dCaja')) el.scrollTop=t0-dy;
+    e.preventDefault();
+  });
+  function soltar(){ if(el) el.classList.remove('lsManoOn'); el=null; if(mov) setTimeout(function(){ mov=false; },0); }
+  window.addEventListener('mouseup',soltar);
+  document.addEventListener('dragstart',function(e){ if(el) e.preventDefault(); });
+  document.addEventListener('selectstart',function(e){ if(el && mov) e.preventDefault(); });
+  document.addEventListener('click',function(e){ if(mov){ e.stopPropagation(); e.preventDefault(); mov=false; } },true);   /* arrastrar no es tocar */
+})();</script>
 <script>window.LS_BOT={pagina:/[?&]hoja=1/.test(location.search)?'':'FIC-B-MR',llave:'sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ',botones:{"FIC-M-PUNT": ".btnPunt", "FIC-M-VS": "#btnVs", "FIC-M-IMP": "button[onclick=\"imprimir()\"]"}};</script>
 <!-- ===== lives-botones v1 · 2026-12-02 · control de botones por persona (bot_api). La pantalla declara window.LS_BOT = {pagina, botones:{CODIGO:selector}}.
      Esconde lo apagado y anota el uso. Si la base no responde, todo se ve. No reemplaza los permisos de guardar. ===== -->
@@ -3945,7 +3992,7 @@ var FTH={
   exporta:function(){
     if(!MEDS||!MEDS.length)throw new Error('no hay mediciones con esos filtros');
     var v=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():'';},f=[];
-    if(v('fEstilo'))f.push('Estilo '+v('fEstilo'));if(v('fGrupo'))f.push('Grupo '+v('fGrupo'));if(v('fTaller'))f.push('Taller '+v('fTaller'));if(v('fAud'))f.push(v('fAud'));
+    if(v('fEstilo'))f.push('Estilo '+v('fEstilo'));if(v('fGrupo'))f.push('Grupo '+v('fGrupo'));if(v('fTaller'))f.push('Taller '+v('fTaller'));if(v('fAud'))f.push(v('fAud'));if(v('fOc'))f.push('Partida u OC '+v('fOc'));if(v('fProc')){var sP=document.getElementById('fProc');f.push(sP.options[sP.selectedIndex].text);}
     if(v('fDesde')||v('fHasta'))f.push((v('fDesde')||'…')+' a '+(v('fHasta')||'…'));
     var lbl=f.length?f.join(' · '):'Todas las mediciones';
     var rech=MEDS.filter(function(m){return m.resultado==='RECHAZADO';}).length,med=MEDS.reduce(function(a,m){return a+(+m.nMedidas||0);},0),fue=MEDS.reduce(function(a,m){return a+(+m.nFuera||0);},0);

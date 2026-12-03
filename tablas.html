@@ -1169,6 +1169,124 @@ function coloresDe(texto){
   var v=m[1].split(/\bCOLOR\b\s*:|\bMEDIDAS\b|\bFECHA\b|\bORDEN\b|\bPARTIDA\b|\bMODELISTA\b|\bCOD\b|\s\d+(?:\.\d+)?\s/i)[0];
   return limpiarCombo(v);
 }
+/* Orden de corte y partida de la hoja (03/12/2026, pedido de Christian: que salgan en Medidas Realizadas).
+   Los rótulos están a la izquierda y el valor a su derecha, a veces un renglón corrido. Solo se toma lo que
+   tiene forma de número: si la hoja trae el rótulo vacío o "Todas las partidas", queda en blanco. */
+function ocPartidaDe(items){
+  var W=[];
+  items.forEach(function(it){
+    var s=String(it.str||'').replace(/\/\//g,' // ').replace(/([\/–-])(?=5\d{4}(?!\d))/g,' $1 '); if(!s.trim()) return;
+    var x=it.transform[4], y=it.transform[5], an=s.length?it.width/s.length:0, re=/\S+/g, m;
+    while((m=re.exec(s))) W.push({t:m[0], x:x+an*m.index, y:y, f:x+an*(m.index+m[0].length)});
+  });
+  /* renglones de arriba hacia abajo */
+  W.sort(function(a,b){ return b.y-a.y || a.x-b.x; });
+  var R=[];
+  W.forEach(function(w){
+    var r=R[R.length-1];
+    if(!r || Math.abs(r.y-w.y)>3){ r={y:w.y,w:[]}; R.push(r); }
+    r.w.push(w);
+  });
+  R.forEach(function(r){
+    r.w.sort(function(a,b){ return a.x-b.x; });
+    for(var i=0;i+1<r.w.length;i++){   // "26 -O7082" o "26- 550567": una sola partida
+      var a=r.w[i], b=r.w[i+1];
+      if(/^\d{2}-?$/.test(a.t) && /^-?[A-Z]?\d{4,}/i.test(b.t) && (/-$/.test(a.t)||/^-/.test(b.t)) && b.x-a.f<12){ a.t+=b.t; a.f=b.f; r.w.splice(i+1,1); }
+    }
+  });
+  /* Hasta dónde llega la tabla: los datos van encima de la fila de códigos */
+  var tope=-Infinity;
+  R.some(function(r){ if(r.w.some(function(w){ return /^COD\.?$/i.test(w.t); })){ tope=r.y; return true; } return false; });
+  /* Rótulos de la izquierda. "ORDEN DE CORTE" (recuadro de la derecha) es solo reserva */
+  var rot=[], cajaOC=null;
+  R.forEach(function(r){
+    if(r.y<tope) return;
+    r.w.forEach(function(w,i){
+      var a=w.t.toUpperCase(), b=(r.w[i+1]||{t:''}).t.toUpperCase(), c=(r.w[i+2]||{t:''}).t.toUpperCase();
+      if(/^PARTIDAS?:?$/.test(a) && b!=='POR' && !(i>0 && /^(LAS|LA|POR|DE)$/i.test(r.w[i-1].t))) rot.push({k:'P',x:w.x,f:w.f,y:r.y,r:r,n:i+1});
+      else if(/^PARTIDAS?:\S/.test(a)) rot.push({k:'P',x:w.x,f:w.x,y:r.y,r:r,n:i,pega:1});
+      else if(i===0 && /^(?:OP|O\.P\.?|ESTILO|CLIENTE|MOLDE):?$/.test(a)) rot.push({k:'X',x:w.x,f:w.f,y:r.y,r:r,n:1});
+      else if((/^OP:/.test(a) || (i===0 && a==='O' && /^P:?$/.test(b)))) rot.push({k:'X',x:w.x,f:w.f,y:r.y,r:r,n:1});
+      else if(/^O\.?C\.?:?$/.test(a) && (i===0 || /\d{5}/.test(b+c))) rot.push({k:'O',x:w.x,f:w.f,y:r.y,r:r,n:1});
+      else if(/^O\/(?:C|CORTE):?$/.test(a)) rot.push({k:'O',x:w.x,f:w.f,y:r.y,r:r,n:i+1});
+      else if(/^O\.?$/.test(a) && /^C(?:ORTE)?:?$/.test(b)) rot.push({k:'O',x:w.x,f:r.w[i+1].f,y:r.y,r:r,n:i+2});
+      else if(/^ORDEN$/.test(a) && (/^CORTE:?$/.test(b) || (b==='DE' && /^CORTE:?$/.test(c)))){
+        var n=b==='DE'?i+3:i+2, o={k:'O',x:w.x,f:r.w[n-1].f,y:r.y,r:r,n:n};
+        if(i===0) rot.push(o); else if(!cajaOC) cajaOC=o;
+      }
+    });
+  });
+  var SEP=/^(?:[\/\-–—,]+|-?\/\/-?|Y|AL?)$/i;
+  var reP=/^[\/(]*\d{2}-?[A-Z0-9]{4,}(?:[-–—\/Ñ][\wÑ\/–—-]*)?\)?[,;]?$/i, reO=/^\(?\d{5}(?:[-–—\/,]+\d{2,5})*[-–—\/,]*\)?$/;
+  function forma(k,t){ return k==='P' ? (reP.test(t) && /\d{3}/.test(t)) : reO.test(t); }
+  var CORTA=/^(?:%|ENG:?|ANCHO|LARGO|MANGAS?|CUELLO|CUERPO|MODELISTA|ANALISTA|MEDIDO|NUMERO|ORDEN|HOJA|COLOR:?|FECHA:?|[1-9]|-?\d\.\d+)$/i;
+  function tira(k,ws){          // los valores seguidos de un renglón, desde su primer número
+    var out=[], i=0;
+    for(;i<ws.length;i++){
+      var t=ws[i].t;
+      if(CORTA.test(t)) break;
+      if(forma(k,t)) out.push(t);
+      else if(out.length && SEP.test(t)) out.push(t);
+      else if(out.length && /^\(?[A-ZÁÉÍÓÚÑ]{3,}\)?$/i.test(t)) out.push(t);   // "52174 FORRO"
+      else if(!out.length) { if(!SEP.test(t)) break; }
+      else break;
+    }
+    while(out.length && SEP.test(out[out.length-1])) out.pop();
+    return out.join(' ');
+  }
+  function valor(o){
+    var v=[], mismo=(tira(o.k, o.r.w.slice(o.n).filter(function(w){ return w.x<o.x+330; })).match(/\d/)||[''])[0];
+    if(o.pega){ var q=o.r.w[o.n].t.replace(/^PARTIDAS?:/i,''); if(forma('P',q)) return q; }
+    var lim=o.x+330;
+    /* otros rótulos de la izquierda que acotan hacia abajo y arriba */
+    R.forEach(function(r){
+      var dy=r.y-o.y; if(Math.abs(dy)>13) return;
+      if(r===o.r){ var s=tira(o.k, r.w.slice(o.n).filter(function(w){ return w.x<lim; })); if(s) v.push(s); return; }
+      if(rot.some(function(z){ return z!==o && z.k===o.k && z.r===r; })) return;
+      if(rot.some(function(z){ return z!==o && z.k!==o.k && z.r===r; })) return;
+      var ws=r.w.filter(function(w){ return w.x>=o.f-2 && w.x<lim; });
+      var s2=tira(o.k, ws);
+      /* renglón de continuación: una OP (25299) no es una orden de corte (51891) */
+      if(s2 && o.k==='O' && mismo && (s2.match(/\d/)||[''])[0]!==mismo) return;
+      if(s2) v.push(s2);
+    });
+    return v.join(' ');
+  }
+  function caja(o){             // recuadro "ORDEN DE CORTE": el valor está debajo o al costado
+    var v=[];
+    R.forEach(function(r){
+      var dy=o.y-r.y; if(dy<-2 || dy>42 || r.y<tope) return;
+      var ws=r.w.filter(function(w){ return w.x>=o.x-25 && w.x<o.x+260 && (r!==o.r || w.x>=o.f-2); });
+      var s=tira('O',ws); if(s) v.push(s);
+    });
+    return v.join(' ');
+  }
+  function una(k){
+    for(var i=0;i<rot.length;i++) if(rot[i].k===k){ var v=valor(rot[i]); if(v) return v; }
+    return '';
+  }
+  var pa=una('P');
+  if(!pa){                      // "COMBO: WHITE (PARTIDA: 26-776122) // BLACK (PARTIDA: 26-776120)"
+    var tx=items.map(function(z){ return z.str; }).join(' ').replace(/\s+/g,' '), re2=/([A-ZÑ][A-ZÑ ]{2,24}?)\s*:?\s*\(\s*PARTID[AO]S?\s*:\s*([^)]{5,60})\)/ig, q, l=[];
+    while((q=re2.exec(tx))){
+      if(!/\d{5}/.test(q[2])) continue;
+      var e=q[1].replace(/^.*\bCOMBO\b/i,'').trim().toUpperCase()+' '+q[2].trim();
+      if(l.indexOf(e)<0) l.push(e);
+    }
+    pa=l.join(' // ');
+  }
+  /* La orden puede estar en el rótulo de la izquierda, en el recuadro de la derecha o en los dos: vale el más completo */
+  var oc=una('O'), ocC=cajaOC?caja(cajaOC):'';
+  function nums(z){ return (String(z).match(/\d{5}/g)||[]).filter(function(v,i,a){ return a.indexOf(v)===i; }); }
+  var nO=nums(oc), nC=nums(ocC);
+  if(nC.length>nO.length && nO.every(function(v){ return nC.indexOf(v)>=0; })) oc=ocC;
+  if(!oc){                      // "OC -51549 // 51758" suelto, lejos de los rótulos
+    var mo=items.map(function(z){ return z.str; }).join(' ').replace(/\s+/g,' ').match(/\bO\.?C\.?[^\dA-Z]{0,5}(5\d{4}(?:\s*[\/–-]+\s*5\d{4})*)(?!\d)/);
+    if(mo) oc=mo[1];
+  }
+  function lim(s){ return String(s||'').replace(/[–—\uFFFD]/g,'-').replace(/\s+/g,' ').replace(/(?:- ?)?\/\/(?: ?-)?/g,' // ').replace(/^[\/ -]+/,'').replace(/(?: ?\/ ?){2,}/g,' // ').replace(/ \/(?=\d)/g,' / ').replace(/\s*-+\s*$/,'').replace(/\s+/g,' ').trim().slice(0,1500); }
+  return { partida:lim(pa), ocorte:lim(oc) };
+}
 function cabecera(texto){
   var t=(texto||'').replace(/\u00A0/g,' ');
   var o={};
@@ -2251,13 +2369,14 @@ function procesar(file){
    como ficha técnica, pisando la tabla de la técnica real.            */
 function extraerDe(arr, cb, tipoIndice){
   pdfjsLib.getDocument({data:arr}).promise.then(function(doc){
-    var textos=[], paginas=[], tareas=[];
+    var textos=[], paginas=[], tareas=[], ocps=[];
     for(var i=1;i<=doc.numPages;i++){
       (function(n){
         tareas.push(doc.getPage(n).then(function(pg){
           paginas[n-1]=pg;
           return pg.getTextContent().then(function(tc){
             textos[n-1]=tc.items.map(function(x){return x.str;}).join(' ');
+            try{ ocps[n-1]=ocPartidaDe(tc.items); }catch(e){ ocps[n-1]=null; }   // nunca frena la carga
           });
         }));
       })(i);
@@ -2333,6 +2452,7 @@ function extraerDe(arr, cb, tipoIndice){
         if(cabDoc.grupo)  cb2.grupo    = cabDoc.grupo;   // el grupo es del documento, no de cada hoja
         if(!cb2.fechaFicha) cb2.fechaFicha = cabDoc.fechaFicha;
         cb2.linea = cabDoc.linea;
+        var ocp=ocps[x.n-1]||{}; cb2.ocorteHoja=ocp.ocorte||''; cb2.partidaHoja=ocp.partida||'';
         cb2.tipo = tipoDoc;                       // el tipo lo manda el documento
         cb2.unidad = unidad;                      // cm o pulg, del documento
         var ti=tituloTabla(textos[x.n-1], tipoDoc);
@@ -2390,6 +2510,8 @@ function extraerDe(arr, cb, tipoIndice){
         var k2=x.titulo.etapa+'|'+(x.titulo.combo||'');
         if(!mapa[k2]){ mapa[k2]=x; unidas.push(x); return; }
         var base=mapa[k2], vistos={};
+        if(!base.cab.ocorteHoja) base.cab.ocorteHoja=x.cab.ocorteHoja;
+        if(!base.cab.partidaHoja) base.cab.partidaHoja=x.cab.partidaHoja;
         base.tabla.filas.forEach(function(f){ vistos[f.cod]=true; });
         x.tabla.filas.forEach(function(f){
           if(!vistos[f.cod]){ base.tabla.filas.push(f); vistos[f.cod]=true; }
@@ -2461,6 +2583,7 @@ function guardarTabla(tabla, cab, fileId, archivo, quien, cb, titulo, pagina){
          grupo:cab.grupo||grupoDeArchivo(fileId, archivo)||'', tipo:tipo,
          etapa: codEtapa(titulo, tipo), combo: comboConLinea(titulo, cab, archivo),
          fileId:fileId||'', archivo:archivo||'', pagina:pagina||'',
+         ocorte: cab.ocorteHoja||'', partida: cab.partidaHoja||'',
          fechaFicha: cab.fechaFicha||'', unidad: (cab.unidad==='cm' ? 'cm' : 'pulg'),
          tallas:tallas, puntos:puntos, confirmadoPor:quien } }).then(cb);
 }
@@ -2517,7 +2640,7 @@ function pintar(pag, total){
      '<div class="ph">Datos leídos del encabezado de esa página</div><div class="datos">'+
      dato('Tabla',(CAB.titulo?CAB.titulo.etapa:'')+(comboConLinea(CAB.titulo,CAB,ARCH?ARCH.nombre:'')?' · '+comboConLinea(CAB.titulo,CAB,ARCH?ARCH.nombre:''):''))+
      dato('Estilo',CAB.estilo)+dato('Grupo',CAB.grupo||grupoDeArchivo(ARCH?ARCH.id:'',ARCH?ARCH.nombre:''))+
-     dato('Cliente',CAB.cliente)+dato('Color',CAB.color)+dato('O. Corte',CAB.ocorte)+
+     dato('Cliente',CAB.cliente)+dato('Color',CAB.color)+dato('O. Corte',CAB.ocorteHoja)+dato('Partida',CAB.partidaHoja)+
      '</div></div>';
 
   h+='<div class="panel"><div class="pt">Tabla de medidas</div>'+
