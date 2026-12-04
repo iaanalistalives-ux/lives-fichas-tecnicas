@@ -1310,13 +1310,16 @@ function coloresHoja(m){
   return l.map(function(x){ return x.replace(/^[\s–—-]+|[\s–—-]+$/g,''); }).filter(function(x){ return /[A-ZÑ]{3}/i.test(x); });
 }
 function ocVale(m){ var l=coloresHoja(m); return !l.length || l.some(function(x){ return colorEs(m.color,x); }); }
-function ocTxt(m){ return ocVale(m) ? String(m.ocorte||'') : String(m.ocorteBase||''); }
+/* Orden de corte y partida ELEGIDAS al medir corte (04/12/2026, pedido de Christian): mandan sobre las de la hoja y la base. */
+function elegidaOc(m){ return !!(m && (m.ocElegida||m.partidaElegida)); }
+function ocTxt(m){ if(elegidaOc(m)) return String(m.ocElegida||''); return ocVale(m) ? String(m.ocorte||'') : String(m.ocorteBase||''); }
 /* El color no está en la hoja: la orden y la partida salen de la base de partidas por estilo, grupo y color (Fi16), rotuladas aparte.
    Si la base no las tiene, van vacías. */
-function deBase(m){ return !ocVale(m) && !!(m.ocorteBase||m.partidaBase); }
+function deBase(m){ return !elegidaOc(m) && !ocVale(m) && !!(m.ocorteBase||m.partidaBase); }
 var SEGUN_BASE='según base de partidas';
 /* Cuando la ficha pone la partida junto a cada color ("WHITE 26-776122 // BLACK 26-776120"), sale solo la del color medido. */
 function partidaTxt(m){
+  if(elegidaOc(m)) return String(m.partidaElegida||'');
   if(!ocVale(m)) return String(m.partidaBase||'');
   var p=String(m.partida||'');
   if(!/[A-ZÑ]{3}\s+\S*\d{4}/i.test(p)) return p;

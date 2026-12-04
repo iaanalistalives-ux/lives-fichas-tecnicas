@@ -961,6 +961,16 @@ body.capAbierta #btnDib{display:none!important;}
       <div class="avisoCombo" id="avisoDestino"></div>
     </div>
 
+    <div id="selOcPart" style="display:none;">
+      <div id="ocpListas">
+        <span class="lbl">Orden de corte</span>
+        <div class="pills" id="pOc"></div>
+        <span class="lbl">Partida</span>
+        <div class="pills" id="pPart"></div>
+      </div>
+      <div class="avisoCombo" id="avisoOcPart"></div>
+    </div>
+
     <button class="btn full" style="margin-top:18px;" onclick="empezar()">Empezar a medir</button>
     <div style="font-size:11.5px;color:var(--stone);margin-top:10px;text-align:center;">
       Arriba tendrás todas las tallas de la ficha. Mide solo las que necesites:
@@ -1124,7 +1134,8 @@ var SB_MAPA={
   medicion:   function(p){ return ['fichas_medicion',{p_id:p.id||''}]; },
   quien:      function(p){ return ['fichas_quien',{p_usuario:p.usuario||''}]; },
   colores:    function(p){ return ['fichas_colores',{p_estilo:p.estilo||''}]; },
-  destinos:   function(p){ return ['fichas_destinos',{p_estilo:p.estilo||''}]; }
+  destinos:   function(p){ return ['fichas_destinos',{p_estilo:p.estilo||''}]; },
+  partidas:   function(p){ return ['fichas_partidas',{p_estilo:p.estilo||''}]; }
 };
 function jsonp(params, cb){
   var p=qsObj(params), m=SB_MAPA[p.accion||'datos'];
@@ -1233,7 +1244,7 @@ function arrancar(){
     return;
   }
   txt('hsub', PAR.estilo+' · '+(PAR.grupo||''));
-  cargarColores(); cargarDestinos();
+  cargarColores(); cargarDestinos(); cargarOcPart();
   // un solo viaje: variantes + tabla + historial
   jsonp('accion=medir&clave='+encodeURIComponent(SES.clave)+
         '&estilo='+encodeURIComponent(PAR.estilo)+'&tipo='+encodeURIComponent(PAR.tipo), function(r){
@@ -1297,7 +1308,7 @@ function borradorGuardar(){
   try{
     var mia=borradorClave();
     LS.set(mia, JSON.stringify({ ts:Date.now(), nv:1,   /* nv: hecho con la corrección del 02/12/2026; nunca se descarta solo */
-      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS,
+      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS, ocSel:OC_SEL, partSel:PART_SEL,
       pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
       estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
       archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
@@ -1394,6 +1405,7 @@ function borradorContinuar(){
   if(VREF) cargarAntes(VREF);
   ETAPA=BORR.etapa||ETAPA; COMBO=BORR.combo||''; COLOR=BORR.color||''; LINEA_OK=true;
   DESTINOS=(BORR.destinos||[]).slice();
+  OC_SEL=BORR.ocSel||''; PART_SEL=BORR.partSel||'';
   FICHA=BORR.ficha||'';   /* la ficha con la que se midió (27/11/2026) */
   RETOMAR=true; pintarEtapas();
 }
@@ -1430,7 +1442,7 @@ function borrVentanaCerrar(){ var v=document.getElementById('borrVent'); if(v) v
 function borrVentanaNueva(){ borrVentanaCerrar(); empezar(true); }
 function reiniciarElecciones(){
   COLOR=''; var o=document.getElementById('colorOtro'); if(o){ o.value=''; o.classList.remove('colOk'); }
-  COLOR_LISTA=''; colorCerrar(); DESTINOS=[]; DEST_LISTA='';
+  COLOR_LISTA=''; colorCerrar(); DESTINOS=[]; DEST_LISTA=''; OC_SEL=''; PART_SEL=''; OCP_LISTA='';
   pintarColores();
 }
 /* Descartar mientras se mide: borra lo anotado y vuelve a elegir (color, etapa, línea) */
@@ -1837,6 +1849,7 @@ function pintarEtapas(){
     document.getElementById('selEtapa').style.display='none';
     document.getElementById('selCombo').style.display='none';
     document.getElementById('pColores').style.display='none';
+    var _op=document.getElementById('selOcPart'); if(_op) _op.style.display='none';
     F=null; ESPEC=null; ESPEC_SEQ++;
     txt('fichaTit','Elige el grupo de la prenda');
     txt('fichaInfo','');
@@ -2034,7 +2047,7 @@ function pintarBotonesColor(){
 function elegirColor(b,c){
   Array.prototype.forEach.call(document.querySelectorAll('#pColores .pill'),function(x){x.classList.remove('on');});
   b.classList.add('on');
-  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; }   /* otro color: el destino se vuelve a elegir */
+  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; OC_SEL=''; PART_SEL=''; OCP_LISTA=''; }   /* otro color: destino, orden de corte y partida se vuelven a elegir */
   COLOR=c;
   var o=document.getElementById('colorOtro'); o.value=''; o.classList.remove('colOk');
   COLOR_LISTA=''; colorCerrar(); pintarDestinos();
@@ -2101,7 +2114,7 @@ function colorEscribe(o){
 function colorElegir(c){
   var o=document.getElementById('colorOtro');
   Array.prototype.forEach.call(document.querySelectorAll('#pColores .pill'),function(x){ x.classList.toggle('on', x.textContent===c); });
-  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; }   /* otro color: el destino se vuelve a elegir */
+  if(c!==COLOR){ DESTINOS=[]; DEST_LISTA=''; OC_SEL=''; PART_SEL=''; OCP_LISTA=''; }   /* otro color: destino, orden de corte y partida se vuelven a elegir */
   COLOR=c; COLOR_LISTA=c; o.value=c; o.classList.add('colOk'); colorCerrar(); pintarDestinos();
 }
 function colorCerrar(){ var c=document.getElementById('colLista'); if(c){ c.style.display='none'; c.innerHTML=''; } }
@@ -2131,7 +2144,7 @@ function destinosDe(){
 }
 function pintarDestinos(){
   var caja=document.getElementById('selDestino'); if(!caja) return;
-  if(!DEST_OK){ caja.style.display='none'; return; }
+  if(!DEST_OK){ caja.style.display='none'; pintarOcPart(); return; }
   var d=destinosDe(), cods=d.lista.map(function(x){ return x.cod; }), firma=cods.join('|');
   DEST_OPC=d.lista;
   DESTINOS=DESTINOS.filter(function(x){ return cods.indexOf(x)>=0; });
@@ -2144,10 +2157,73 @@ function pintarDestinos(){
   txt('avisoDestino', !COLOR || d.nivel==='color' ? '' :
     (d.nivel==='grupo' ? 'La base de OPs no tiene este color: salen los destinos del grupo.'
                        : 'La base de OPs no tiene este grupo: salen los destinos del estilo.'));
+  pintarOcPart();
 }
 function tocarDestino(i){
   DESTINOS=[DEST_OPC[i].cod];   /* uno solo: el que está en su programa */
   pintarDestinos();
+}
+
+/* ===== Orden de corte y partida al medir corte (04/12/2026, pedido de Christian) =====
+   Solo cuando se mide «Corte» (no en prueba de vapor). Salen de la base de partidas para el estilo, el grupo y el color
+   elegidos; si ningún color calza, salen todas las del grupo con su color. Se elige la orden de corte y luego la partida
+   de esa orden; con una sola opción queda elegida. Obligatorias si hay opciones. Sin señal, o si la base no tiene
+   partidas del grupo, no detienen a la auditora. Se guardan y salen en Medidas Realizadas. */
+var OCP_BASE=[], OCP_OK=false, OC_SEL='', PART_SEL='', OCP_LISTA='', OCP_OC=[], OCP_PART=[];
+function cargarOcPart(){
+  jsonp('accion=partidas&estilo='+encodeURIComponent(PAR.estilo||''), function(r){
+    if(!r || !r.ok) return;
+    OCP_BASE=r.filas||[]; OCP_OK=true; pintarOcPart();
+  });
+}
+function ocpVisible(){ return OCP_OK && ETAPA==='CORTE' && !PVAPOR; }
+function ocpDe(){
+  var g=colNorm(grupoMed()), c=colNorm(COLOR);
+  var dg=OCP_BASE.filter(function(x){ return g && colNorm(x.grupo)===g; });
+  var l=c ? dg.filter(function(x){ return colNorm(x.color)===c; }) : [];
+  return { filas:(l.length ? l : dg), todas:(!l.length && dg.length>0), hay:dg.length>0 };
+}
+function ocpEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function pintarOcPart(){
+  var caja=document.getElementById('selOcPart'); if(!caja) return;
+  if(!ocpVisible() || !COLOR){ caja.style.display='none'; return; }
+  caja.style.display='block';
+  var d=ocpDe(), lis=document.getElementById('ocpListas');
+  if(!d.hay){
+    lis.style.display='none'; OC_SEL=''; PART_SEL='';
+    txt('avisoOcPart','La base no tiene órdenes de corte de este grupo: se guarda sin ellas.');
+    return;
+  }
+  lis.style.display='block';
+  var ocs=[], colDe={};
+  d.filas.forEach(function(x){ if(ocs.indexOf(x.oc)<0) ocs.push(x.oc); (colDe[x.oc]=colDe[x.oc]||[]).indexOf(x.color)<0 && colDe[x.oc].push(x.color); });
+  ocs.sort();
+  var firma=COLOR+'|'+ocs.join('|');
+  if(ocs.indexOf(OC_SEL)<0) OC_SEL='';
+  if(ocs.length===1 && !OC_SEL && firma!==OCP_LISTA) OC_SEL=ocs[0];
+  OCP_LISTA=firma; OCP_OC=ocs;
+  document.getElementById('pOc').innerHTML=ocs.map(function(o,i){
+    return '<button type="button" class="pill'+(o===OC_SEL?' on':'')+'" onclick="tocarOc('+i+')">'+ocpEsc(o)+
+      (d.todas?' · '+ocpEsc(colDe[o].join(' / ')):'')+'</button>'; }).join('');
+  var ps=[];
+  d.filas.forEach(function(x){ if(x.oc===OC_SEL && ps.indexOf(x.partida)<0) ps.push(x.partida); });
+  ps.sort();
+  if(ps.indexOf(PART_SEL)<0) PART_SEL='';
+  if(ps.length===1 && !PART_SEL) PART_SEL=ps[0];
+  OCP_PART=ps;
+  document.getElementById('pPart').innerHTML = !OC_SEL
+    ? '<div class="avisoCombo" style="margin-top:0">Elige primero la orden de corte.</div>'
+    : ps.map(function(x,i){ return '<button type="button" class="pill'+(x===PART_SEL?' on':'')+'" onclick="tocarPart('+i+')">'+ocpEsc(x)+'</button>'; }).join('');
+  txt('avisoOcPart', d.todas ? 'Ninguna orden de corte tiene el color '+COLOR+': salen todas las del grupo, con su color.' : '');
+}
+function tocarOc(i){ var o=OCP_OC[i]; if(o!==OC_SEL){ OC_SEL=o; PART_SEL=''; } pintarOcPart(); }
+function tocarPart(i){ PART_SEL=OCP_PART[i]; pintarOcPart(); }
+function ocpFalta(){
+  pintarOcPart();
+  if(!ocpVisible() || !COLOR || !ocpDe().hay) return '';
+  if(!OC_SEL) return 'Elige la orden de corte.';
+  if(!PART_SEL) return 'Elige la partida.';
+  return '';
 }
 
 var ESPEC_SEQ=0;   /* si se cambia de grupo o etapa antes de que llegue la tabla, la respuesta vieja se descarta */
@@ -2288,6 +2364,7 @@ function empezar(forzar){
   if(!COLOR){ alert(COLS_OK ? 'Elige el color de la prenda.' : 'Elige o escribe el color de la prenda.'); return; }
   pintarDestinos();
   if(DEST_OK && !DESTINOS.length){ alert('Elige el destino de la prenda.'); return; }
+  var _ocf=ocpFalta(); if(_ocf){ alert(_ocf); return; }
   if(!SES.taller){
     document.getElementById('selTaller').classList.add('falta');
     alert('Elige el taller donde estás midiendo.');
@@ -3170,7 +3247,9 @@ function decidir(r){
          cab:{ estilo:PAR.estilo, grupo:grupoMed()||ESPEC.grupo||'', tipo:ESPEC.tipo,
                etapa:ESPEC.etapa||ETAPA, combo:ESPEC.combo||COMBO,
                version:ESPEC.version||'', unidad:(UNID==='cm'?'cm':'pulg'),
-               cliente:PAR.cliente||'', color:COLOR, destinoCod:DESTINOS[0]||'', taller:SES.taller, auditora:SES.auditora,
+               cliente:PAR.cliente||'', color:COLOR, destinoCod:DESTINOS[0]||'',
+               ocElegida:((ESPEC.etapa||ETAPA)==='CORTE'&&!PVAPOR?OC_SEL:''), partidaElegida:((ESPEC.etapa||ETAPA)==='CORTE'&&!PVAPOR?PART_SEL:''),
+               taller:SES.taller, auditora:SES.auditora,
                fileId:ESPEC.fileId||'', archivo:ESPEC.archivo||'',
                tallas:Object.keys(prendas), prendas:prendas, resultado:r,
                pruebaVapor:PVAPOR, vapor:(PVAPOR?VAPOR:''), obs:(PVAPOR?String(OBS||'').trim():''),
