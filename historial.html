@@ -940,7 +940,8 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
       <div><span class="lbl">Taller</span><select class="txt" id="fTaller"><option value="">Todos</option></select></div>
       <div><span class="lbl">Auditora</span><select class="txt" id="fAud"><option value="">Todas</option></select></div>
       <div><span class="lbl">Tipo de proceso</span><select class="txt" id="fProc" onchange="buscar()"><option value="">Todos</option><option value="CORTE">Corte</option><option value="ANTES_VAPOR">Antes de vapor</option><option value="TERMINADA">Prenda terminada</option><option value="VAPOR">Prueba de vapor</option></select></div>
-      <div><span class="lbl">Partida u OC</span><input class="txt" id="fOc" placeholder="Ej. 26-560082 o 51891" title="Partida u orden de corte"></div>
+      <div><span class="lbl">Orden de corte</span><select class="txt" id="fOc" onchange="document.getElementById('fPart').value='';buscar()"><option value="">Todas</option></select></div>
+      <div><span class="lbl">Partida</span><select class="txt" id="fPart" onchange="buscar()"><option value="">Todas</option></select></div>
       <div><span class="lbl">Desde</span><input class="txt" type="date" id="fDesde"></div>
       <div><span class="lbl">Hasta</span><input class="txt" type="date" id="fHasta"></div>
       <div><span class="lbl">Prueba de vapor</span><select class="txt" id="fVapor" onchange="buscar()"><option value="">Todas</option><option value="S">Solo pruebas</option><option value="VS">Con antes vs después</option><option value="N">Sin pruebas</option></select></div>
@@ -1261,7 +1262,7 @@ function limpiar(){
   ['fEstilo','fGrupo','fDesde','fHasta'].forEach(function(i){ document.getElementById(i).value=''; });
   document.getElementById('fTaller').value=''; document.getElementById('fAud').value='';
   document.getElementById('fVapor').value='';
-  document.getElementById('fProc').value=''; document.getElementById('fOc').value='';
+  document.getElementById('fProc').value=''; document.getElementById('fOc').value=''; document.getElementById('fPart').value='';
   buscar();
 }
 
@@ -1288,15 +1289,33 @@ function buscar(){
     if(fv==='VS') MEDS=MEDS.filter(function(m){ return esVapor(m) && !!parVapor(m, MEDS_TODAS); });
     else if(fv) MEDS=MEDS.filter(function(m){ return fv==='S' ? esVapor(m) : !esVapor(m); });
     /* Tipo de proceso y partida u orden de corte (03/12/2026, pedido de Christian). El proceso es el mismo que dice la fila. */
-    var fp=document.getElementById('fProc').value, fo=llaveOc(document.getElementById('fOc').value);
+    var fp=document.getElementById('fProc').value;
     if(fp) MEDS=MEDS.filter(function(m){ return fp==='VAPOR' ? esVapor(m) : (!esVapor(m) && m.etapa===fp); });
-    if(fo) MEDS=MEDS.filter(function(m){ return trozosOc(partidaTxt(m)).concat(trozosOc(ocTxt(m))).some(function(x){ return x.indexOf(fo)>=0; }); });
+    /* Orden de corte y partida para elegir (04/12/2026, pedido de Christian; antes una casilla para escribir):
+       las opciones salen de lo encontrado con los demás filtros; las partidas, de la orden elegida. */
+    var fo=document.getElementById('fOc').value, fpa=document.getElementById('fPart').value;
+    llenarFiltroOc('fOc', MEDS, ocsDe, fo, 'Todas');
+    if(fo) MEDS=MEDS.filter(function(m){ return ocsDe(m).some(function(x){ return llaveOc(x)===llaveOc(fo); }); });
+    llenarFiltroOc('fPart', MEDS, partidasDe, fpa, 'Todas');
+    if(fpa) MEDS=MEDS.filter(function(m){ return partidasDe(m).some(function(x){ return llaveOc(x)===llaveOc(fpa); }); });
     pintarKpis(); pintarLista();
     document.getElementById('sync').textContent=
       'Actualizado '+new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
   });
 }
 
+/* Órdenes de corte y partidas de una medición, una por una (la hoja puede traer varias: «52436 / 52438», «WHITE 26-1 // BLACK 26-2»). */
+function ocsDe(m){ return String(ocTxt(m)||'').toUpperCase().split(/[\s\/,;]+/).filter(function(x){ return /^[0-9O]{4,8}$/.test(x) && /\d{3}/.test(x); }); }
+function partidasDe(m){ return (String(partidaTxt(m)||'').toUpperCase().match(/(^|[^0-9A-Z])\d{2}-[0-9O]{3,}(?![0-9O])/g)||[]).map(function(x){ return x.replace(/^[^0-9]/,''); }); }
+function llenarFiltroOc(id, lista, de, sel, todas){
+  var vis={}, ops=[];
+  lista.forEach(function(m){ de(m).forEach(function(x){ var k=llaveOc(x); if(!vis[k]){ vis[k]=1; ops.push(x); } }); });
+  if(sel && !vis[llaveOc(sel)]) ops.push(sel);   /* lo elegido se queda aunque ya no salga */
+  ops.sort();
+  var s=document.getElementById(id); if(!s) return;
+  s.innerHTML='<option value="">'+todas+'</option>'+ops.map(function(x){ return '<option>'+escTxt(x)+'</option>'; }).join('');
+  s.value=sel||'';
+}
 /* Sin guiones ni espacios y con la letra O como cero: en las fichas la misma partida sale 26-O7078 o 26-07078. */
 function llaveOc(t){ return String(t||'').toUpperCase().replace(/O/g,'0').replace(/[^A-Z0-9]/g,''); }
 function trozosOc(t){ return String(t||'').split(/[\s\/]+/).reduce(function(a,x){ return a.concat(/^\d{5}(-\d+)+$/.test(x)?x.split('-'):[x]); },[]).map(llaveOc).filter(Boolean); }
@@ -1348,7 +1367,7 @@ function pintarLista(){
   /* Regla 500 (12/10/2026): sin filtros se dibujan solo las 500 mediciones más recientes;
      con cualquier filtro, todas. Los KPI usan todas. Orden: la más reciente arriba. */
   var orden=MEDS.slice().sort(function(a,b){ return String(b.fecha||'').localeCompare(String(a.fecha||'')); });
-  var sinFiltro=['fEstilo','fGrupo','fTaller','fAud','fDesde','fHasta','fVapor','fProc','fOc'].every(function(i){ return !String(document.getElementById(i).value||'').trim(); });
+  var sinFiltro=['fEstilo','fGrupo','fTaller','fAud','fDesde','fHasta','fVapor','fProc','fOc','fPart'].every(function(i){ return !String(document.getElementById(i).value||'').trim(); });
   var ver=sinFiltro ? orden.slice(0,500) : orden;
   var dias={};
   ver.forEach(function(m){ (dias[String(m.fecha).slice(0,10)]=dias[String(m.fecha).slice(0,10)]||[]).push(m); });
@@ -4014,7 +4033,7 @@ var FTH={
   exporta:function(){
     if(!MEDS||!MEDS.length)throw new Error('no hay mediciones con esos filtros');
     var v=function(id){var e=document.getElementById(id);return e?String(e.value||'').trim():'';},f=[];
-    if(v('fEstilo'))f.push('Estilo '+v('fEstilo'));if(v('fGrupo'))f.push('Grupo '+v('fGrupo'));if(v('fTaller'))f.push('Taller '+v('fTaller'));if(v('fAud'))f.push(v('fAud'));if(v('fOc'))f.push('Partida u OC '+v('fOc'));if(v('fProc')){var sP=document.getElementById('fProc');f.push(sP.options[sP.selectedIndex].text);}
+    if(v('fEstilo'))f.push('Estilo '+v('fEstilo'));if(v('fGrupo'))f.push('Grupo '+v('fGrupo'));if(v('fTaller'))f.push('Taller '+v('fTaller'));if(v('fAud'))f.push(v('fAud'));if(v('fOc'))f.push('Orden de corte '+v('fOc'));if(v('fPart'))f.push('Partida '+v('fPart'));if(v('fProc')){var sP=document.getElementById('fProc');f.push(sP.options[sP.selectedIndex].text);}
     if(v('fDesde')||v('fHasta'))f.push((v('fDesde')||'…')+' a '+(v('fHasta')||'…'));
     var lbl=f.length?f.join(' · '):'Todas las mediciones';
     var rech=MEDS.filter(function(m){return m.resultado==='RECHAZADO';}).length,med=MEDS.reduce(function(a,m){return a+(+m.nMedidas||0);},0),fue=MEDS.reduce(function(a,m){return a+(+m.nFuera||0);},0);
