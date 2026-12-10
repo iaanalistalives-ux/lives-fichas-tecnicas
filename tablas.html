@@ -1553,6 +1553,36 @@ function grupoDeArchivo(fileId, archivo){
   return g || grupoDeNombre(archivo);
 }
 
+/* Grupo del documento (10/12/2026). Antes valía el primer "XX-123" del encabezado, y a veces era el
+   código de la tela ("TELA: IN-142", "JE-1836", "COMPACT JE-1788") y no el grupo: 24630 quedó IN-142
+   (el documento dice "GRUPO VIN-604"), 25336 JE-1338 y 24323 JE-1836. Ahora, en este orden:
+   1) el que va justo después del rótulo "GRUPO";
+   2) el del nombre del archivo, si el documento también lo trae;
+   3) el primero cuyo prefijo es de un cliente (PAK, VIN, THY…);
+   4) el del nombre del archivo;
+   5) el primero que aparezca.  "DP-002" (formato de Eileen Fisher) nunca es grupo.               */
+var PREFIJOS_CLIENTE=['ATI','COY','CQE','EFI','HEL','JAZ','MMF','PAK','PEC','QMA','STD','THY','TLE','VIN']; /* cat_clientes al 10/12/2026 */
+function prefijosCliente(){
+  var s={}, n={};
+  PREFIJOS_CLIENTE.forEach(function(p){ s[p]=true; });
+  try{ (INDICE||[]).forEach(function(x){ var p=prefijoGrupo(x.grupo); if(p) n[p]=(n[p]||0)+1; }); }catch(e){}
+  Object.keys(n).forEach(function(p){ if(n[p]>=3) s[p]=true; });   /* un cliente nuevo ya cargado varias veces */
+  return s;
+}
+function grupoEnTexto(texto, g){
+  var m=String(g||'').match(/^([A-Z]{2,5})-(\d{2,4})$/); if(!m) return false;
+  return new RegExp('\\b'+m[1]+'\\s*[.\\-–—]\\s*0*'+Number(m[2])+'\\b','i').test(texto);
+}
+function grupoDelDocumento(cab, nombreArchivo){
+  var gNom=grupoDeNombre(nombreArchivo), cands=[], re=/\b([A-Z]{2,5})\s*[–—-]\s*(\d{2,4})\b/g, x;
+  var ml=cab.match(/\bGRUPO\s*:?\s*([A-Z]{2,5})\s*[–—-]\s*(\d{2,4})\b/i);
+  if(ml && !/^DP$/i.test(ml[1])) return ml[1].toUpperCase()+'-'+ml[2];
+  if(gNom && grupoEnTexto(cab, gNom)) return gNom;
+  while((x=re.exec(cab))){ if(!/^DP$/i.test(x[1])) cands.push(x[1].toUpperCase()+'-'+x[2]); }
+  var pc=prefijosCliente(), c=cands.filter(function(g){ return pc[prefijoGrupo(g)]; })[0];
+  return c || gNom || cands[0] || '';
+}
+
 /* ---- lector de encabezados (el mismo del Apps Script) ---- */
 function parsear_(texto, nombreArchivo){
   var t   = (texto||'').replace(/\u00A0/g,' ');
@@ -1561,7 +1591,10 @@ function parsear_(texto, nombreArchivo){
              descripcion:'',tela:'',temporada:'',fechaFicha:''};
 
   // --- TIPO DE DOCUMENTO ---
-  if(/REQUERIMIENTOS\s+DE\s+MATERIALES/i.test(cab))                     out.tipo='RM';
+  /* RM solo si el título trae el estilo ("REQUERIMIENTOS DE MATERIALES 25328 …"). Las hojas de
+     empaque de JAZ-007 traen un cuadro "REQUERIMIENTOS DE MATERIALES – ACABADOS" y salían como RM
+     (10/12/2026).                                                                                */
+  if(/REQUERIMIENTOS\s+DE\s+MATERIALES\s+\d{4,6}/i.test(cab))           out.tipo='RM';
   else if(/CONTROL\s+DE\s+MEDIDAS\s*:?\s*CORTE/i.test(cab))             out.tipo='CORTE';
   else if(/ESPECIFICACIONES\s+TECNICAS\s+PARA\s+ACABADOS/i.test(cab))   out.tipo='ACABADOS';
   /* Una hoja de doblado es de Acabados: no trae tabla de medidas (27/11/2026). Antes un archivo
@@ -1577,10 +1610,7 @@ function parsear_(texto, nombreArchivo){
   /* "DP-002" es el código del formato de las fichas de Eileen Fisher, no un grupo: se salta y se
      sigue buscando; si el documento no trae otro, vale el del nombre del archivo (17/11/2026).
      Antes todas esas fichas quedaban con grupo "DP-002" y las de un grupo tapaban a las de otro. */
-  var mg = cab.match(/\b([A-Z]{2,5})\s*[–—-]\s*(\d{2,4})\b/);
-  if(mg && /^DP$/i.test(mg[1])) mg = null;
-  if(mg) out.grupo = mg[1].toUpperCase()+'-'+mg[2];
-  else   out.grupo = grupoDeNombre(nombreArchivo);
+  out.grupo = grupoDelDocumento(cab, nombreArchivo);
 
   // El RM trae el estilo en su título: "REQUERIMIENTOS DE MATERIALES 25193 ..."
   if(out.tipo==='RM'){
@@ -1593,13 +1623,23 @@ function parsear_(texto, nombreArchivo){
     /* Grupo de la RM (10/12/2026): el que sigue a "-PRODUCCION", aunque venga con punto o espacio
        ("PAK.150", "VIN 602"). Antes en 24251 se tomaba "ECOM - 29" de la fecha "ECOM - 29 JUN 26". */
     var mgr = cab.match(/[A-Z0-9]{1,3}\s*-\s*PRODUC\S*\s+([A-Z]{2,5})\s*[.\-–—\s]\s*(\d{2,4})\b/i);
-    if(mgr) out.grupo = mgr[1].toUpperCase()+'-'+mgr[2];
+    /* Si el nombre del archivo trae un grupo que también está en el documento, manda ese: en
+       25328 la línea de versión dice "JAS-007" (error de tipeo) y la del cliente "JAZ-007".   */
+    var gNom = grupoDeNombre(nombreArchivo);
+    if(gNom && grupoEnTexto(cab, gNom)) out.grupo = gNom;
+    else if(mgr) out.grupo = mgr[1].toUpperCase()+'-'+mgr[2];
     var mdesc = cab.match(/Descripci[óo]n\s+([^\n\r]{4,60})/i);
     if(mdesc) out.descripcion = mdesc[1].replace(/Orden\s*\/?\s*Grupo.*$/i,'').replace(/\s+/g,' ').trim();
   }
 
-  var mc = cab.match(/CLIENTE\s*:?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .&\/]{1,30})/i);
-  if(mc) out.cliente = mc[1].split(/[–—-]/)[0]
+  /* El rótulo "Est. Cliente" o "Estilo cliente" no es el cliente (10/12/2026): de ahí salían
+     "VARIOS", "/", vacío o el título "ESPECIFICACIONES TECNICAS PARA" en hojas de empaque y doblado. */
+  var rc = /CLIENTE\s*:?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .&\/]{1,30})/ig, mc = null, xc;
+  while((xc = rc.exec(cab))){
+    if(/(EST\.?|ESTILO)\s*$/i.test(cab.slice(Math.max(0,xc.index-8), xc.index))) continue;
+    mc = xc; break;
+  }
+  if(mc) out.cliente = mc[1].replace(/\s*\/\/\s*/g,' ').split(/[–—-]/)[0]
                         .replace(/\b(MENS|WOMENS|WOMEN|MEN|KIDS|BABY)\b/gi,'')
                         .replace(/\s+/g,' ').trim().toUpperCase();
 
@@ -1626,6 +1666,9 @@ function parsear_(texto, nombreArchivo){
      "830620-DK UMBER" o "210643-S…" se leían como estilos de más.                              */
   if(out.tipo==='RM' && out.estilos.length) return out;
   while((m = re.exec(cab))!==null){
+    /* Un número pegado a otro código no es estilo (10/12/2026): la partida "26-546729-P" daba el
+       estilo 546729 y la tela "JE-1788" el 1788.                                                  */
+    if(/(\d{2}|[A-Za-z]{2,3})\s*[-–]\s*$/.test(cab.slice(Math.max(0,m.index-5), m.index))) continue;
     if(vistos[m[1]]) continue;
     vistos[m[1]] = true;
     out.estilos.push({estilo:m[1], version:m[2].toLowerCase()});
@@ -1642,8 +1685,14 @@ function parsear_(texto, nombreArchivo){
       if(!vistos[m2[1]]){ vistos[m2[1]]=true; out.estilos.push({estilo:m2[1],version:''}); }
   }
   if(!out.estilos.length){
-    (String(nombreArchivo).match(/\d{4,6}/g)||[]).forEach(function(n){
-      if(!vistos[n]){ vistos[n]=true; out.estilos.push({estilo:n,version:''}); } });
+    /* Del nombre del archivo (10/12/2026): sin lo que va entre paréntesis (estilo del cliente,
+       "( 84738D)"), sin números pegados a una letra ni la orden de corte ("OC 51443"); la versión
+       sale del nombre si viene ("24630-6a").                                                     */
+    var nom=String(nombreArchivo).replace(/\([^)]*\)/g,' ').replace(/\b(OC|OP)\s*[-:]?\s*\d+/gi,' ');
+    var rn=/(^|[^\dA-Za-z])(\d{4,6})(?![\dA-Za-z])(?:\s*-\s*(\d{1,2}[A-Za-z]))?/g, mn;
+    while((mn=rn.exec(nom))){
+      if(!vistos[mn[2]]){ vistos[mn[2]]=true; out.estilos.push({estilo:mn[2],version:(mn[3]||'').toLowerCase()}); }
+    }
   }
   return out;
 }
