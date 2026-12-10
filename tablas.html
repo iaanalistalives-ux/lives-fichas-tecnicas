@@ -1585,7 +1585,11 @@ function parsear_(texto, nombreArchivo){
   // El RM trae el estilo en su título: "REQUERIMIENTOS DE MATERIALES 25193 ..."
   if(out.tipo==='RM'){
     var mr = cab.match(/REQUERIMIENTOS\s+DE\s+MATERIALES\s+(\d{4,6})/i);
-    if(mr){ out.estilos.push({estilo:mr[1], version:''}); }
+    /* Versión de la RM (10/12/2026): el código antes de "-PRODUCCION" (AA, AB, A1, CG…), tal como
+       viene en el documento. El sistema baja todas las RM con el mismo nombre (RM_F21.pdf, RM_USA.pdf),
+       y sin versión una RM de otro estilo o de otra OP pasaba por la misma ficha subida de nuevo. */
+    var mv = cab.match(/REQUERIMIENTOS\s+DE\s+MATERIALES\s+\d{4,6}\s+([A-Z0-9]{1,3})\s*-\s*PRODUC/i);
+    if(mr){ out.estilos.push({estilo:mr[1], version:mv ? mv[1].toLowerCase() : ''}); }
     var mdesc = cab.match(/Descripci[óo]n\s+([^\n\r]{4,60})/i);
     if(mdesc) out.descripcion = mdesc[1].replace(/Orden\s*\/?\s*Grupo.*$/i,'').replace(/\s+/g,' ').trim();
   }
@@ -1614,6 +1618,9 @@ function parsear_(texto, nombreArchivo){
   var vistos = {};
   out.estilos.forEach(function(e){ vistos[e.estilo]=true; });
   var re = /\b(\d{4,6})\s*[-–]\s*([0-9]{1,2}[A-Za-z]|[A-Za-z]{1,2})\b/g, m;
+  /* En la RM el estilo es solo el de su título (10/12/2026): en la tabla, códigos de color como
+     "830620-DK UMBER" o "210643-S…" se leían como estilos de más.                              */
+  if(out.tipo==='RM' && out.estilos.length) return out;
   while((m = re.exec(cab))!==null){
     if(vistos[m[1]]) continue;
     vistos[m[1]] = true;
@@ -1755,7 +1762,8 @@ function subirUna(file){
       estilos:(d.estilos||[]).map(function(e){ return { estilo:e.estilo||'', version:e.version||'' }; }) } })
       .then(function(r){
         if(!r || r.ok===false) throw new Error((r&&r.error)||'No se pudo agregar al índice.');
-        return { nombre:file.name, ok:true, tipo:d.tipo, estilos:(d.estilos||[]).length, reemplazo:r.reemplazadas>0 };
+        return { nombre:file.name, ok:true, tipo:d.tipo, estilos:(d.estilos||[]).length, reemplazo:r.reemplazadas>0,
+                 aparte:(r.mismoNombre||0)>0 };
       });
   }).catch(function(e){ return { nombre:file.name, ok:false, error:String(e.message||e) }; });
 }
@@ -1777,8 +1785,10 @@ function subirFichas(lista){
     if(i>=files.length){
       SUBIENDO=false; zona.classList.remove('ocupada');
       var bien=hechos.filter(function(x){ return x.ok; }), mal=hechos.filter(function(x){ return !x.ok; });
+      var aparte=bien.filter(function(x){ return x.aparte; }).length;
       txtZ.textContent = bien.length+' ficha(s) subidas'+(mal.length?' · '+mal.length+' con problema':'')+
-                         '. Ahora se leen sus tablas solas.';
+                         '. Ahora se leen sus tablas solas.'+
+                         (aparte?' '+aparte+' tenía'+(aparte>1?'n':'')+' el nombre de otra ficha y se guard'+(aparte>1?'aron':'ó')+' aparte porque su contenido es distinto.':'');
       res.innerHTML = mal.map(function(x){ return '<div class="zErr"><b>'+esc(x.nombre)+'</b>: '+esc(x.error)+'</div>'; }).join('');
       if(bien.length){ PRIMERA=true; LS_SUBIO=true; setTimeout(function(){ LS_SUBIO=false; }, 20000); entrar(); }        // recarga el índice y lee las tablas nuevas
       return;
