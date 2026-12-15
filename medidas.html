@@ -896,12 +896,10 @@ body.capAbierta #btnDib{display:none!important;}
     <div class="ph" id="fichaInfo"></div>
   </div>
 
-  <div class="panel" id="pBorr" style="display:none;">
-    <div class="pt">Medición sin terminar</div>
-    <div class="ph" id="borrInfo"></div>
-    <div id="borrAviso" style="display:none;margin:0 0 10px;padding:9px 11px;border-radius:6px;background:#FDECEC;border:1px solid #E5A3A3;color:#8A1C1C;font-size:13px;font-weight:700;"></div>
-    <button class="btn full" onclick="borradorContinuar()">Continuar esa medición</button>
-    <button class="btn ghost full" style="margin-top:8px;" onclick="borradorDescartar()">Descartar y empezar otra</button>
+  <div class="panel" id="pBorr" style="display:none;border-left:4px solid #E07B00;">
+    <div class="pt">Tus pendientes de este estilo</div>
+    <div id="borrAviso" style="display:none;margin:6px 0 10px;padding:9px 11px;border-radius:6px;background:#FDECEC;border:1px solid #E5A3A3;color:#8A1C1C;font-size:13px;font-weight:700;"></div>
+    <div id="pendLista"></div>
   </div>
 
   <div class="panel" id="pHist" style="display:none;">
@@ -997,14 +995,15 @@ body.capAbierta #btnDib{display:none!important;}
 </div>
 
 <!-- ================= MEDICIÓN ================= -->
-<!-- Medición sin terminar al tocar «Empezar a medir» (27/11/2026): botones que dicen lo que hacen -->
-<div id="borrVent" role="dialog" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(14,59,54,.72);align-items:center;justify-content:center;padding:14px;">
+<!-- Salir con medidas sin guardar (15/12/2026): ya no se guarda solo; la auditora elige -->
+<div id="salVent" role="dialog" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(14,59,54,.72);align-items:center;justify-content:center;padding:14px;">
   <div class="panel" style="max-width:440px;width:100%;margin:0;">
-    <div class="pt">Tienes una medición sin terminar</div>
-    <div class="ph" id="borrVentInfo" style="font-size:13px;"></div>
-    <button class="btn full" onclick="borradorContinuar()">Continuar esa medición</button>
-    <button class="btn ghost full" style="margin-top:8px;color:#B42318;border-color:#E5A3A3;" onclick="borrVentanaNueva()">Borrar esas medidas y empezar una nueva</button>
-    <button class="btn ghost full" style="margin-top:8px;" onclick="borrVentanaCerrar()">Volver sin cambiar nada</button>
+    <div class="pt">Tienes medidas sin guardar</div>
+    <div class="ph" id="salInfo" style="font-size:13px;"></div>
+    <button class="btn full" onclick="dejarPendiente()">Dejar pendiente</button>
+    <button class="btn ghost full" style="margin-top:8px;color:#B42318;border-color:#E5A3A3;" onclick="salSinGuardar()">Salir sin guardar</button>
+    <button class="btn ghost full" style="margin-top:8px;" onclick="salCerrar()">Seguir midiendo</button>
+    <div id="salAviso" style="display:none;"></div>
   </div>
 </div>
 
@@ -1172,7 +1171,7 @@ function error(m){
   e.style.display=m?'block':'none'; e.textContent=m||'';
 }
 /* Atrás durante la medición (10/11/2026): cierra el panel abierto y, si no hay panel, vuelve a la
-   búsqueda. Lo medido queda en el borrador del equipo, así que no se pierde. Vale también para el
+   búsqueda; con medidas sin guardar pregunta (Dejar pendiente / Salir sin guardar / Seguir; 15/12/2026). Vale también para el
    botón atrás del celular: se deja una entrada en el historial para que ese botón no saque a la
    persona de la herramienta. */
 var MED_PUSH=false;
@@ -1189,6 +1188,7 @@ function atrasMedir(){
   salirDeMedir();
 }
 function salirDeMedir(){
+  if(hayCambios()){ salVentana(); return; }   /* 15/12/2026: se pregunta Dejar pendiente / Salir sin guardar / Seguir */
   if(MED_PUSH){ MED_PUSH=false; window.__salirMedir=true; history.back(); }
   else volverBuscador();
 }
@@ -1201,6 +1201,7 @@ window.addEventListener('popstate', function(){
   var dib=document.getElementById('dibujo');
   if(dib && dib.style.display==='flex'){ cerrarDibujo(); marcarHistorialMedir(); return; }
   if(typeof PUNTO!=='undefined' && PUNTO!==null){ cerrarPunto(); marcarHistorialMedir(); return; }
+  if(hayCambios()){ marcarHistorialMedir(); salVentana(); return; }
   volverBuscador();
 });
 function volverBuscador(){
@@ -1265,37 +1266,43 @@ function arrancar(){
       if(PAR.tipo==='CORTE') ETAPA='CORTE';
       GRUPO=String(PAR.grupo||'').toUpperCase();   /* el grupo de la tarjeta desde donde se entró */
       borradorLeer();
-      borrYaGuardado(function(){
-      /* 25/11/2026: se retoma sin preguntar si la pantalla se recargó mientras se medía, o si se entró
-         por «Continuar» del buscador. Entrando por «Medir» sigue saliendo el panel para elegir. */
-      if(BORR && (midiendoEstaba() || PAR.retomar==='1')) borradorContinuar();
-      /* el panel «Medición sin terminar» sale de frente, también cuando la ficha pide antes elegir la
-         línea de tallas, el grupo o antes/después de vapor (27/11/2026: ahí no salía y solo se veía
-         el aviso del navegador al tocar «Empezar a medir») */
-      else{ midiendoMarca(false); pintarEtapas(); pintarBorrador(); }
-      });
+      /* 15/12/2026: si la pantalla se recargó sola mientras se medía, vuelve a la hoja (rescate de la pestaña);
+         si se entró por «Continuar» de Pendientes, se abre ese pendiente; si no, se elige qué medir y salen
+         arriba los pendientes de este estilo. */
+      if(BORR) borradorContinuar();
+      else if(PAR.pendiente) abrirPendiente(PAR.pendiente);
+      else{ midiendoMarca(false); pintarEtapas(); cargarPendEstilo(); }
     });
   });
 }
 var PRECARGA=null;
 
-/* ---------- borrador: lo medido sobrevive si se sale de la pantalla (ver un reporte, recargar) ---------- */
-var BORR=null;
-var BORR_PRE='lives_medidas_borrador|';
-function borradorClave(){ return BORR_PRE+(SES&&SES.auditora||'')+'|'+(PAR.estilo||''); }
-/* 25/11/2026: el borrador se busca por estilo en este equipo. Antes la clave exigía el nombre exacto y,
-   si el nombre llegaba escrito de otra forma (p. ej. cuando el portal no alcanzó a dar la sesión por mala
-   señal), el borrador existía pero no aparecía. Si hay varios del mismo estilo, vale el más reciente. */
-function borradorClaves(){
-  var fin='|'+(PAR.estilo||''), ks=[], k, i;
-  try{ for(i=0;i<window.localStorage.length;i++){ k=window.localStorage.key(i);
-         if(k && k.indexOf(BORR_PRE)===0 && k.slice(-fin.length)===fin && k.slice(BORR_PRE.length,-fin.length).indexOf('|')<0) ks.push(k); } }catch(e){}
-  for(k in __MEM){ if(k.indexOf(BORR_PRE)===0 && k.slice(-fin.length)===fin && ks.indexOf(k)<0) ks.push(k); }
-  return ks;
+/* ---------- Pendientes (15/12/2026, pedido de Christian) ----------
+   Antes lo medido se guardaba solo en el celular al salir (borrador del equipo, 09/11–02/12/2026) y al volver salía
+   «Medición sin terminar»: traía problemas. Ahora:
+   - Botón «Pendiente» (al lado de Aprobar y Rechazar): guarda la medición a medias EN LA BASE (fichas_pendientes,
+     registro Fi20). Se continúa desde el buzón «Pendientes» del buscador, en este o en otro equipo.
+   - Al salir con medidas sin guardar se pregunta: Dejar pendiente / Salir sin guardar / Seguir midiendo.
+   - Rescate silencioso (decisión de Christian): si el celular se bloquea o la pantalla se recarga sola mientras se
+     mide, en ESA MISMA pestaña vuelve a la hoja donde estaba, sin avisos (sessionStorage). Nada queda en el equipo:
+     al cerrar o salir se pierde lo que no se dejó como pendiente.
+   - Cada auditora ve sus pendientes; Christian y Rodrigo los de todas (Rodrigo no guarda). */
+var BORR=null;              /* la medición que se va a continuar (pendiente de la base o rescate de la pestaña) */
+var PEND_ID='';             /* id del pendiente que se está continuando */
+var PENDS_EST=[];           /* pendientes de este estilo (panel de arriba) */
+var SUCIO=false;            /* hay medidas cambiadas desde que se abrió o se dejó pendiente */
+var RESC_K='lives_medidas_rescate';
+var SS={
+  get:function(k){ try{ return window.sessionStorage.getItem(k); }catch(e){ return null; } },
+  set:function(k,v){ try{ window.sessionStorage.setItem(k,v); }catch(e){} },
+  del:function(k){ try{ window.sessionStorage.removeItem(k); }catch(e){} }
+};
+/* el usuario con el que se guardan los pendientes: el de la sesión del portal; sin sesión, el nombre del link */
+function yoU(){
+  try{ var a=window.LIVES_SESION && window.LIVES_SESION.actual(); if(a && a.usuario) return String(a.usuario).trim(); }catch(e){}
+  return String((SES&&SES.auditora)||PAR.usuario||'').trim();
 }
-/* Marca de «está midiendo» en esta pestaña: si la pantalla se recarga sola (celular bloqueado, aviso de
-   versión nueva, pestaña que el navegador soltó), al volver se retoma la medición sin preguntar. Se quita
-   al salir de la medición a propósito, al descartar y al guardar. */
+/* Marca de «está midiendo» en esta pestaña: si la pantalla se recarga sola, al volver se retoma la medición. */
 function midiendoMarca(on){
   try{ if(on) window.sessionStorage.setItem('lives_medidas_midiendo', PAR.estilo||'');
        else window.sessionStorage.removeItem('lives_medidas_midiendo'); }catch(e){}
@@ -1303,101 +1310,89 @@ function midiendoMarca(on){
 function midiendoEstaba(){
   try{ return !!PAR.estilo && window.sessionStorage.getItem('lives_medidas_midiendo')===PAR.estilo; }catch(e){ return false; }
 }
+function estadoActual(){
+  return { ts:Date.now(), nv:1,
+    grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS, ocSel:OC_SEL, partSel:PART_SEL,
+    pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
+    estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
+    archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
+    taller:SES.taller, ficha:FICHA, datos:DATOS, prendas:PRENDAS, tact:TACT, pact:PACT, idEnvio:ID_ENVIO };
+}
+function rescateGuardar(){
+  if(!F || !Object.keys(DATOS).length) return;
+  try{ var e=estadoActual(); e.pend=PEND_ID; e.sucio=SUCIO; SS.set(RESC_K, JSON.stringify(e)); }catch(x){}
+}
+/* se llama en cada cambio de la hoja (mismo nombre de antes): marca que hay algo sin guardar y deja el rescate */
 function borradorGuardar(){
   if(!F || !Object.keys(DATOS).length) return;
-  try{
-    var mia=borradorClave();
-    LS.set(mia, JSON.stringify({ ts:Date.now(), nv:1,   /* nv: hecho con la corrección del 02/12/2026; nunca se descarta solo */
-      grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS, ocSel:OC_SEL, partSel:PART_SEL,
-      pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
-      estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
-      archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
-      taller:SES.taller, ficha:FICHA, datos:DATOS, prendas:PRENDAS, tact:TACT, pact:PACT, idEnvio:ID_ENVIO }));
-    /* si se continuó un borrador guardado con otro nombre, pasa a ser este; los de otras personas no se tocan */
-    if(BORR_ACT && BORR_ACT!==mia){ LS.del(BORR_ACT); } BORR_ACT=mia;
-  }catch(e){}
+  SUCIO=true; rescateGuardar();
 }
-var BORR_ACT='';   /* clave del borrador que se está continuando */
-/* Solo borra el borrador propio, el que se muestra y el que se continúa: nunca el de otra persona
-   que usó el mismo equipo (equipo compartido). */
-function borradorBorrar(){
-  if(BORR && BORR.__k) LS.del(BORR.__k);
-  if(BORR_ACT) LS.del(BORR_ACT);
-  LS.del(borradorClave()); BORR=null; BORR_ACT='';
-}
-function borradorAjeno(){ return !!(BORR && BORR.__k && BORR.__k!==borradorClave()); }
+function borradorBorrar(){ SS.del(RESC_K); BORR=null; }
+function borradorAjeno(){ return false; }
+/* solo el rescate de esta pestaña, y solo si se estaba midiendo este estilo cuando la pantalla se recargó */
 function borradorLeer(){
-  var b=null, mia=borradorClave(), pedida=PAR.de!=null ? BORR_PRE+PAR.de+'|'+(PAR.estilo||'') : '';
-  var peso=function(x){ return x.__k===mia ? 3 : (x.__k===pedida ? 2 : 1); };   /* primero el propio */
-  borradorClaves().forEach(function(k){
-    var x=null; try{ x=JSON.parse(LS.get(k)||'null'); }catch(e){}
-    if(!x || !x.datos || !Object.keys(x.datos).length || Date.now()-x.ts>36*3600*1000){ LS.del(k); return; }
-    x.__k=k;
-    if(!b || peso(x)>peso(b) || (peso(x)===peso(b) && x.ts>b.ts)) b=x;
-  });
-  if(!b) return;
-  BORR=b;   /* la persona decide en pantalla: continuar o descartar (10/11/2026) */
-  if(b.taller && !SES.taller){ SES.taller=b.taller; }
-}
-/* 02/12/2026: los borradores que quedaron de una medición YA guardada (ver decidir) no se ofrecen. Solo se
-   quita el propio, con 10 medidas o más, y si cada medida es idéntica a una medición guardada por la misma
-   persona (grupo, etapa, línea, color y prueba de vapor iguales). Con cualquier duda, sin señal o si la
-   base tarda más de 6 s, el borrador se queda y se pregunta como siempre. Solo mira los borradores de antes
-   de la corrección (sin nv): uno nuevo es siempre trabajo sin guardar y sale aunque sus medidas sean
-   iguales a otra medición, porque cada medición se hace por alguna razón (decisión de Christian). */
-function borrYaGuardado(sigue){
-  var hecho=false, fin=function(){ if(!hecho){ hecho=true; sigue(); } };
-  var b=BORR, ks=b?Object.keys(b.datos||{}):[];
-  if(!b || b.nv || borradorAjeno() || ks.length<10){ fin(); return; }
-  var igualTxt=function(x,y){ return normNombre(x)===normNombre(y); };
-  var cands=(MEDS_EST||[]).filter(function(m){
-    return m && m.id && igualTxt(m.estilo||PAR.estilo,PAR.estilo) && +m.nMedidas===ks.length &&
-      igualTxt(m.auditora,SES.auditora) && igualTxt(m.color,b.color) && igualTxt(m.etapa,b.etapa) &&
-      igualTxt(m.combo,b.combo) && (!b.grupo || igualTxt(m.grupo,b.grupo)) &&
-      !!m.pruebaVapor===!!b.pv && (!b.pv || igualTxt(m.vapor,b.vapor));
-  }).slice(0,4);
-  if(!cands.length){ fin(); return; }
-  setTimeout(fin, 6000);
-  var kd=function(d){ return d.talla+'|'+d.prenda+'|'+d.cod; };
-  var num=function(x,y){ return Math.abs(Number(x)-Number(y))<0.0001; };
-  (function ver(i){
-    if(hecho) return;
-    if(i>=cands.length){ fin(); return; }
-    jsonp('accion=medicion&id='+encodeURIComponent(cands[i].id), function(r){
-      if(hecho) return;
-      var det=(r && r.ok && r.medicion && r.medicion.detalle) || [], mapa={};
-      det.forEach(function(d){ mapa[kd(d)]=d; });
-      var igual=det.length===ks.length && ks.every(function(k){
-        var x=b.datos[k], d=mapa[kd(x)];
-        return d && num(d.dif,x.dif) && num(d.real,x.val);
-      });
-      if(!igual){ ver(i+1); return; }
-      var f=String(cands[i].fecha||'');
-      borradorBorrar(); midiendoMarca(false);
-      borrYaAviso('La medición '+(b.color||'')+' ('+ks.length+' medidas) ya está guardada'+
-        (f?' ('+f.slice(8,10)+'/'+f.slice(5,7)+' '+f.slice(11,16)+')':'')+'. Puedes empezar otra.');
-      fin();
-    });
-  })(0);
-}
-function borrYaAviso(m){
-  var c=document.getElementById('pBorr'); if(!c) return;
-  var a=document.createElement('div'); a.id='borrYa'; a.className='ok'; a.style.marginBottom='12px';
-  a.textContent=m; c.parentNode.insertBefore(a,c);
+  if(!midiendoEstaba()) { SS.del(RESC_K); return; }
+  var x=null; try{ x=JSON.parse(SS.get(RESC_K)||'null'); }catch(e){}
+  if(!x || !x.datos || !Object.keys(x.datos).length || x.estilo!==(PAR.estilo||'')){ SS.del(RESC_K); return; }
+  x.__resc=true; BORR=x;
+  if(x.taller && !SES.taller){ SES.taller=x.taller; }
 }
 var RETOMAR=false;
+var NOM_ETAPA_P={ TERMINADA:'Prenda terminada', ANTES_VAPOR:'Antes de vapor', CORTE:'Corte' };
+function pendTexto(p){
+  var t=function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  return (p.mio===false && p.quien ? '<b>'+t(p.quien)+'</b> · ' : '')+(p.grupo?t(p.grupo)+' · ':'')+
+    t(p.pv ? 'Prueba de vapor · '+(NOM_VAPOR[p.vapor]||'') : (NOM_ETAPA_P[p.etapa]||p.etapa||''))+
+    (p.color?' · '+t(p.color):'')+' · '+p.n+' medida'+(p.n===1?'':'s')+(p.fecha?' · '+t(p.fecha):'');
+}
+/* Panel «Pendientes de este estilo» (antes «Medición sin terminar»): sale si la persona tiene pendientes del estilo */
+function cargarPendEstilo(){
+  var u=yoU(); if(!u){ PENDS_EST=[]; pintarBorrador(); return; }
+  sbEscribir('fichas_pendientes_mias', { p_usuario:u }).then(function(r){
+    var est=String(PAR.estilo||'').toUpperCase(), puede=!!(r && r.puede);
+    PENDS_EST=((r && r.ok && r.pendientes)||[]).filter(function(p){ return String(p.estilo||'').toUpperCase()===est; })
+      .map(function(p){ p.puede=puede; return p; });
+    pintarBorrador();
+  });
+}
 function pintarBorrador(){
-  var c=document.getElementById('pBorr'); if(!c) return;
-  if(!BORR){ c.style.display='none'; return; }
-  var n=Object.keys(BORR.datos||{}).length;
-  txt('borrInfo',(borradorAjeno()&&BORR.quien?'De '+BORR.quien+' · ':'')+(BORR.grupo?BORR.grupo+' · ':'')+(BORR.pv ? 'Prueba de vapor · '+(NOM_VAPOR[BORR.vapor]||'') : (NOM_ETAPA[BORR.etapa]||BORR.etapa||''))+(BORR.color?' · '+BORR.color:'')+
-      ' · '+n+' medida'+(n===1?'':'s')+' anotada'+(n===1?'':'s')+'. Si vas a medir otro color, descártala primero.');
+  var c=document.getElementById('pBorr'), l=document.getElementById('pendLista'); if(!c || !l) return;
+  if(!PENDS_EST.length || medirVisible()){ c.style.display='none'; return; }
+  l.innerHTML=PENDS_EST.map(function(p,i){
+    return '<div class="ph" style="margin:10px 0 6px;font-size:13px;">'+pendTexto(p)+'</div>'+
+      (p.puede ? '<div class="accs" style="margin:0;"><button class="btn" onclick="pendContinuar('+i+')">Continuar</button>'+
+                 '<button class="btn ghost" onclick="pendDescartar('+i+')">Descartar</button></div>' : '');
+  }).join('');
   c.style.display='block';
+}
+function pendContinuar(i){
+  var p=PENDS_EST[i]; if(!p) return;
+  abrirPendiente(p.id);
+}
+function abrirPendiente(id){
+  borrAviso('');
+  sbEscribir('fichas_pendiente_leer', { p_usuario:yoU(), p_id:+id }).then(function(r){
+    if(!r || !r.ok || !r.estado){
+      pintarEtapas(); cargarPendEstilo();
+      borrAviso('No se pudo abrir ese pendiente: '+((r&&r.error)||'sin conexión')); return;
+    }
+    BORR=r.estado; BORR.__pend=String(r.id);
+    borradorContinuar();
+  });
+}
+function pendDescartar(i){
+  var p=PENDS_EST[i]; if(!p) return;
+  if(!confirm('¿Descartar este pendiente?\n\n'+pendTexto(p).replace(/<[^>]+>/g,'')+'\n\nSe pierden esas medidas anotadas.')) return;
+  sbEscribir('fichas_pendiente_cerrar', { p_usuario:yoU(), p_id:+p.id, p_como:'DESCARTADA', p_medicion:'' }).then(function(r){
+    if(!r || !r.ok){ borrAviso('No se pudo descartar: '+((r&&r.error)||'sin conexión')); return; }
+    cargarPendEstilo();
+  });
 }
 function borradorContinuar(){
   if(!BORR) return;
-  borrVentanaCerrar(); borrAviso('');
-  /* el borrador vuelve con su grupo; los de antes del 17/11/2026 no lo traen: eran de la ficha más reciente */
+  borrAviso('');
+  PEND_ID=String(BORR.__pend||BORR.pend||'');
+  /* la medición vuelve con su grupo; las de antes del 17/11/2026 no lo traen: eran de la ficha más reciente */
   if(BORR.grupo) GRUPO=BORR.grupo;
   else if(!GRUPO){ var _vs=VARIANTES.slice().sort(recienteVar); GRUPO=_vs.length ? (gruposDeVar(_vs[0])[0]||'') : ''; }
   PVAPOR=!!BORR.pv; VAPOR=PVAPOR?(BORR.vapor||''):''; OBS=PVAPOR?(BORR.obs||''):'';
@@ -1407,24 +1402,13 @@ function borradorContinuar(){
   DESTINOS=(BORR.destinos||[]).slice();
   OC_SEL=BORR.ocSel||''; PART_SEL=BORR.partSel||'';
   FICHA=BORR.ficha||'';   /* la ficha con la que se midió (27/11/2026) */
+  if(BORR.taller){ SES.taller=BORR.taller; var st=document.getElementById('selTaller'); if(st) st.value=BORR.taller; pintarQuienMide(); }
   RETOMAR=true; pintarEtapas();
 }
-function borradorDescartar(){
-  if(!confirm('¿Descartar la medición sin terminar? Se pierden las medidas anotadas.')) return;
-  RETOMAR=false; borrAviso('');
-  borradorBorrar(); reiniciarElecciones(); pintarBorrador();
-}
-/* 27/11/2026: una medición sin terminar nunca se abre vacía ni se borra por un botón que no se entiende.
-   (1) «Continuar» abre la misma tabla con la que se midió (su archivo, etapa y línea), aunque la ficha
-       tenga ahora otra línea u otro grupo elegidos. Antes, si la línea guardada no coincidía, la pantalla
-       pedía elegirla de nuevo y, con otra línea (Missy por Plus), abría la hoja con todo en blanco.
-   (2) Si aun así ninguna medida anotada calza con la tabla que llegó, no se entra: el borrador se queda
-       guardado y se avisa.
-   (3) «Empezar a medir» con una medición sin terminar ya no usa el aviso del navegador (Aceptar /
-       Cancelar, donde Aceptar la borraba): abre una ventana con botones que dicen lo que hacen. */
 function borrAviso(m){
   var a=document.getElementById('borrAviso'); if(!a) return;
   a.textContent=m||''; a.style.display=m?'block':'none';
+  if(m){ var c=document.getElementById('pBorr'); if(c) c.style.display='block'; }
 }
 function borrCalzan(b){
   if(!b || !b.datos || !F) return 0;
@@ -1433,34 +1417,35 @@ function borrCalzan(b){
     var z=k.split('|'); return F.tallas.indexOf(z[0])>=0 && cods[z.slice(2).join('|')];
   }).length;
 }
-function borrVentana(){
-  var v=document.getElementById('borrVent'); if(!v || !BORR) return;
-  txt('borrVentInfo', document.getElementById('borrInfo').textContent.replace(/ Si vas a medir otro color.*$/,''));
-  v.style.display='flex';
-}
-function borrVentanaCerrar(){ var v=document.getElementById('borrVent'); if(v) v.style.display='none'; }
-function borrVentanaNueva(){ borrVentanaCerrar(); empezar(true); }
 function reiniciarElecciones(){
   COLOR=''; var o=document.getElementById('colorOtro'); if(o){ o.value=''; o.classList.remove('colOk'); }
   COLOR_LISTA=''; colorCerrar(); DESTINOS=[]; DEST_LISTA=''; OC_SEL=''; PART_SEL=''; OCP_LISTA='';
   pintarColores();
 }
-/* Descartar mientras se mide: borra lo anotado y vuelve a elegir (color, etapa, línea) */
-function descartarMedicion(){
-  if(!confirm('¿Descartar esta medición? Se pierden las medidas anotadas y podrás elegir otro color.')) return;
-  borradorBorrar(); midiendoMarca(false); DATOS={}; PRENDAS={}; ID_ENVIO=''; PUNTO=null; DIF=null; OBS="";
+/* deja la pantalla como al entrar (elegir color, etapa, línea), sin medidas en memoria */
+function volverAConfig(){
+  borradorBorrar(); midiendoMarca(false); DATOS={}; PRENDAS={}; ID_ENVIO=''; PUNTO=null; DIF=null; OBS=""; SUCIO=false; PEND_ID='';
   var capa=document.getElementById('capa'); if(capa) capa.innerHTML='';
   document.body.classList.remove('capAbierta');
   document.getElementById('medir').style.display='none';
   document.getElementById('config').style.display='';
   var h=document.querySelector('.header'); if(h) h.style.display='';
-  reiniciarElecciones(); pintarBorrador(); verBotonDibujo();
+  reiniciarElecciones(); verBotonDibujo();
   if(MED_PUSH){ MED_PUSH=false; window.__descartando=true; history.back(); }
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); cargarPendEstilo();
+}
+/* Descartar mientras se mide: borra lo anotado y vuelve a elegir. Si era un pendiente, sale también del buzón. */
+function descartarMedicion(){
+  var p=PEND_ID;
+  if(!confirm(p ? '¿Descartar esta medición pendiente? Se borra también de tus Pendientes y se pierden sus medidas.'
+                : '¿Descartar esta medición? Se pierden las medidas anotadas y podrás elegir otro color.')) return;
+  if(p) sbEscribir('fichas_pendiente_cerrar', { p_usuario:yoU(), p_id:+p, p_como:'DESCARTADA', p_medicion:'' });
+  volverAConfig();
 }
 /* El aviso «Hay una versión nueva» espera mientras haya una medición abierta con medidas anotadas. */
 window.lsTrabajoPendiente=function(){ try{ return medirVisible() && Object.keys(DATOS).length>0; }catch(e){ return false; } };
-function borradorAlOcultar(){ try{ if(medirVisible()) borradorGuardar(); }catch(e){} }
+/* rescate silencioso: solo en esta pestaña */
+function borradorAlOcultar(){ try{ if(medirVisible()) rescateGuardar(); }catch(e){} }
 document.addEventListener('visibilitychange', function(){ if(document.hidden) borradorAlOcultar(); });
 window.addEventListener('pagehide', borradorAlOcultar);
 function borradorReanudar(){
@@ -1468,14 +1453,16 @@ function borradorReanudar(){
   if(!b || !F) return;
   var nTot=Object.keys(b.datos||{}).length;
   if(nTot && !borrCalzan(b)){
-    /* la tabla que llegó no es la de esas medidas: no se abre en blanco y el borrador no se toca */
+    /* la tabla que llegó no es la de esas medidas: no se abre en blanco y el pendiente no se toca */
+    BORR=null; midiendoMarca(false); SS.del(RESC_K); PEND_ID='';
     borrAviso('No se pudo abrir esa medición: la tabla que cargó no es la misma con la que se midió. '+
-      'Tus '+nTot+' medida'+(nTot===1?'':'s')+' anotada'+(nTot===1?'':'s')+' siguen guardadas en este equipo. '+
+      'Sus '+nTot+' medida'+(nTot===1?'':'s')+' siguen guardadas'+(b.__pend||b.pend?' en tus Pendientes':'')+'. '+
       'No la descartes: avisa para que la revisen.');
-    pintarBorrador(); return;
+    cargarPendEstilo(); return;
   }
   BORR=null; borrAviso('');
-  BORR_ACT=b.__k||'';
+  PEND_ID=String(b.__pend||b.pend||'');
+  SUCIO=!!(b.__resc && b.sucio);
   DATOS=b.datos; PRENDAS=b.prendas||{}; ID_ENVIO=b.idEnvio||'';
   F.tallas.forEach(function(t){ if(!PRENDAS[t]) PRENDAS[t]=1; });
   TACT=(F.tallas.indexOf(b.tact)>=0)?b.tact:F.tallas[0]; PACT=b.pact||1; PUNTO=null;
@@ -1483,8 +1470,63 @@ function borradorReanudar(){
   document.getElementById('config').style.display='none';
   document.querySelector('.header').style.display='none';
   document.getElementById('medir').style.display='block';
-  marcarHistorialMedir();
+  document.getElementById('pBorr').style.display='none';
+  marcarHistorialMedir(); rescateGuardar();
   pintarSelectores(); pintarLista(); ajustarTope(); verBotonDibujo();
+}
+/* ---------- Salir con medidas sin guardar: se pregunta (ya no se guarda solo) ---------- */
+function hayCambios(){ return medirVisible() && SUCIO && Object.keys(DATOS).length>0; }
+function salVentana(){
+  var v=document.getElementById('salVent'); if(!v) return;
+  var n=Object.keys(DATOS).length;
+  txt('salInfo', n+' medida'+(n===1?'':'s')+' anotada'+(n===1?'':'s')+(PEND_ID?' (es una medición pendiente; si sales sin guardar, queda como estaba la última vez)':'')+'.');
+  txt('salAviso',''); document.getElementById('salAviso').style.display='none';
+  Array.prototype.forEach.call(v.querySelectorAll('button'), function(b){ b.disabled=false; });
+  v.style.display='flex';
+}
+function salCerrar(){ var v=document.getElementById('salVent'); if(v) v.style.display='none'; }
+function salSinGuardar(){
+  salCerrar(); SUCIO=false; DATOS={}; PRENDAS={}; borradorBorrar(); midiendoMarca(false);
+  salirDeMedir();
+}
+/* «Pendiente»: guarda la medición a medias en la base y deja la pantalla libre */
+function dejarPendiente(){
+  if(!F || !Object.keys(DATOS).length){ alert('No hay medidas anotadas.'); return; }
+  var u=yoU(); if(!u){ alert('No llegó tu usuario. Abre la herramienta desde el portal.'); return; }
+  var ob=document.getElementById('obsVapor'); if(PVAPOR && ob) OBS=ob.value;
+  if(!ID_ENVIO) ID_ENVIO=nuevoIdEnvio();   /* el mismo con el que se guardará al terminar: no se duplica */
+  var enVent=document.getElementById('salVent').style.display==='flex';
+  var aviso=enVent ? document.getElementById('salAviso') : document.getElementById('avisoGuardar');
+  var btns=enVent ? document.querySelectorAll('#salVent button') : document.querySelectorAll('#finBox .accs .btn');
+  Array.prototype.forEach.call(btns,function(b){ b.disabled=true; });
+  if(aviso){ aviso.style.display='block'; aviso.innerHTML='<div class="ok" style="margin-top:12px;">Guardando como pendiente…</div>'; }
+  var e=estadoActual(), n=Object.keys(DATOS).length;
+  sbEscribir('fichas_pendiente_guardar', { p_usuario:u, p_id:(PEND_ID?+PEND_ID:null), p_d:{ estado:e } }).then(function(r){
+    if(!r || !r.ok){
+      Array.prototype.forEach.call(btns,function(b){ b.disabled=false; });
+      if(aviso) aviso.innerHTML='<div class="err" style="display:block;margin:12px 0 0;">No se pudo dejar pendiente: '+
+        ((r&&r.error)||'sin conexión')+'<br>Tus medidas siguen aquí. Vuelve a tocar el botón cuando tengas señal.</div>';
+      return;
+    }
+    salCerrar();
+    var nom=F.nombre, col=COLOR;
+    DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null; SUCIO=false; ID_ENVIO=''; PEND_ID='';
+    borradorBorrar(); midiendoMarca(false);
+    var capa=document.getElementById('capa'); if(capa) capa.innerHTML='';
+    document.body.classList.remove('capAbierta');
+    document.getElementById('medir').innerHTML=
+      '<div class="wrap"><div class="ok" style="font-size:16px;">Medición guardada como <b>PENDIENTE</b></div>'+
+      '<div class="panel"><div class="pt">'+nom+'</div><div class="ph">'+(col?col+' · ':'')+n+' medida'+(n===1?'':'s')+
+      ' anotada'+(n===1?'':'s')+'. Para terminarla, entra a «Pendientes» en el buscador (desde este u otro equipo).</div></div>'+
+      '<button class="btn full" onclick="volverBuscador()">Volver al buscador</button>'+
+      '<button class="btn ghost full" style="margin-top:10px;" onclick="medirOtraVez()">Medir otra prenda de este estilo</button></div>';
+    verBotonDibujo(); window.scrollTo(0,0);
+  });
+}
+/* vuelve a abrir el formulario del mismo estilo, sin el pendiente que se acaba de cerrar */
+function medirOtraVez(){
+  midiendoMarca(false); SS.del(RESC_K);
+  location.href='medidas.html'+location.search.replace(/([?&])(pendiente|retomar|de)=[^&]*/g,'$1').replace(/&&+/g,'&').replace(/\?&/,'?').replace(/&$/,'');
 }
 
 /* ---------- taller y auditora ---------- */
@@ -2381,9 +2423,8 @@ function empezar(forzar){
   var mA=VREF ? MEDS_EST.filter(function(x){ return x.id===VREF; })[0] : null;
   if(mA && mA.color && COLOR!==mA.color &&
      !confirm('La prueba antes de vapor es del color '+mA.color+' y elegiste '+COLOR+'. ¿Seguir así?')) return;
-  /* el borrador de otra persona (equipo compartido) no se pregunta ni se borra: se queda para ella */
-  if(BORR && borradorAjeno()){ BORR=null; }
-  if(BORR && forzar!==true){ borrVentana(); return; }   /* ventana propia: cada botón dice lo que hace */
+  /* 15/12/2026: empezar una medición nueva no toca los pendientes: siguen en el buzón */
+  BORR=null; PEND_ID=''; SUCIO=false;
   DATOS={}; PRENDAS={}; ID_ENVIO=''; OBS="";
   F.tallas.forEach(function(t){ PRENDAS[t]=1; });
   TACT=F.tallas[0]; PACT=1;
@@ -3200,9 +3241,10 @@ function pintarResumen(){
        String(OBS||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>';
   }
   h+='<div class="sectitle">Guardar auditoría</div>'+
-     '<div class="panel"><div class="ph">Puedes seguir midiendo. Guarda cuando termines.</div>'+
+     '<div class="panel"><div class="ph">Puedes seguir midiendo. Guarda cuando termines, o toca «Pendiente» para terminarla después.</div>'+
      '<div class="accs"><button class="btn" onclick="decidir(\'APROBADO\')">Aprobar y guardar</button>'+
-     '<button class="btn rojo" onclick="decidir(\'RECHAZADO\')">Rechazar y guardar</button></div>'+
+     '<button class="btn rojo" onclick="decidir(\'RECHAZADO\')">Rechazar y guardar</button>'+
+     '<button class="btn ghost" onclick="dejarPendiente()">Pendiente</button></div>'+
      '<div id="avisoGuardar"></div></div>';
   caja.innerHTML=h;
 }
@@ -3266,8 +3308,10 @@ function decidir(r){
       }
       /* 02/12/2026: lo guardado sale también de la memoria. Si no, al salir de la pantalla (pagehide) o
          bloquear el celular, el borrador se volvía a grabar como «sin terminar» y sin su número de envío. */
-      DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null;
+      DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null; SUCIO=false;
       ID_ENVIO=''; borradorBorrar(); midiendoMarca(false);
+      /* si era un pendiente, sale del buzón (si esta llamada no llega, la base lo cierra sola por el id de envío) */
+      if(PEND_ID){ sbEscribir('fichas_pendiente_cerrar', { p_usuario:yoU(), p_id:+PEND_ID, p_como:'GUARDADA', p_medicion:String(res.id||'') }); PEND_ID=''; }
       document.getElementById('medir').innerHTML=
         '<div class="wrap"><div class="ok" style="font-size:16px;">'+(PVAPOR?'Prueba de vapor ('+(NOM_VAPOR[VAPOR]||'')+') guardada':'Auditoría guardada')+' como <b>'+r+'</b>'+
         '<span class="codigo">Código: '+(res.id||'—')+'</span></div>'+
@@ -3275,7 +3319,7 @@ function decidir(r){
         det.length+' medidas · '+det.filter(function(x){return !x.ok;}).length+
         ' fuera de tolerancia · '+(res.auditora||SES.auditora)+' · '+(res.taller||SES.taller)+'</div></div>'+
         '<button class="btn full" onclick="volverBuscador()">Volver al buscador</button>'+
-        '<button class="btn ghost full" style="margin-top:10px;" onclick="location.reload()">Medir otra vez este estilo</button></div>';
+        '<button class="btn ghost full" style="margin-top:10px;" onclick="medirOtraVez()">Medir otra vez este estilo</button></div>';
       window.scrollTo(0,0);
     });
 }
