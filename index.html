@@ -827,11 +827,6 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
 <div class="wrap">
   <div class="err" id="err"></div>
 
-  <div class="panel" id="pBorrIdx" style="display:none;border-left:4px solid #E07B00;">
-    <div class="pt">Medición sin terminar</div>
-    <div id="borrIdxLista"></div>
-  </div>
-
   <div class="panel">
     <div class="pt">Buscar ficha</div>
     <div class="ph lsOculto">Escribe y elige de la lista. Solo aparece lo que ya está cargado.</div>
@@ -859,6 +854,7 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
       <button class="btn" onclick="buscar()">Buscar</button>
       <button class="btn ghost" onclick="limpiar()">Limpiar</button>
       <button class="btn ghost" id="btnSync" onclick="refrescar()">Actualizar</button>
+      <button class="btn ghost" id="btnPend" onclick="abrirPendientes()">Pendientes<span id="pendN" class="pendN"></span></button>
       <button class="btn ghost" onclick="location.href='historial.html'">Medidas Realizadas</button>
       <button class="btn ghost" onclick="lsVideoInstr('fichas/realizar_medidas.mp4','Cómo medir una prenda y revisar las medidas')">▶ Instrucciones</button>
       <button class="btn ghost soloPC" onclick="location.href='dashboard.html'">Dashboard</button>
@@ -868,6 +864,25 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
     </div>
   </div>
 
+  <!-- Buzón de pendientes (15/12/2026) -->
+  <div id="pendVent" role="dialog" onclick="if(event.target===this)cerrarPendientes()" style="display:none;position:fixed;inset:0;z-index:95;background:rgba(14,59,54,.72);align-items:center;justify-content:center;padding:14px;">
+    <div class="panel" style="max-width:560px;width:100%;margin:0;max-height:86vh;overflow:auto;">
+      <div style="display:flex;align-items:center;gap:10px;"><div class="pt" style="margin:0;">Pendientes</div>
+        <button class="btn ghost" style="margin-left:auto;" onclick="cerrarPendientes()">✕ Cerrar</button></div>
+      <div id="pendAviso" style="display:none;margin:8px 0;padding:9px 11px;border-radius:6px;background:#FDECEC;border:1px solid #E5A3A3;color:#8A1C1C;font-size:13px;font-weight:700;"></div>
+      <div id="pendLista"></div>
+    </div>
+  </div>
+  <style>
+    .pendN{display:none;margin-left:6px;min-width:18px;padding:0 6px;border-radius:10px;background:#E07B00;color:#fff;font-size:12px;line-height:18px;text-align:center}
+    .pendN.on{display:inline-block}
+    .pendFila{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #DDE5E2}
+    .pendFila:first-child{border-top:0}
+    .pendTxt{flex:1;font-size:13px;line-height:1.4}
+    .pendSub{color:#6B7280;font-size:12px}
+    .pendBtns{display:flex;gap:6px;flex-shrink:0}
+    @media (max-width:700px){ .pendFila{flex-direction:column;align-items:stretch} .pendBtns .btn{flex:1} }
+  </style>
   <div class="panel" id="panelTodo" style="display:none;padding:0;overflow:hidden;">
     <div class="todoHd" onclick="toggleTodo()">
       <div>
@@ -1568,11 +1583,18 @@ function tg(i){
   t.textContent=(open?'▸ ':'▾ ')+t.textContent.slice(2);
 }
 
-/* Medición sin terminar (25/11/2026): si el celular se bloqueó o el portal volvió a abrir la herramienta,
-   la auditora cae en este buscador. Aquí se le avisa que lo medido sigue guardado en el equipo y con un
-   toque vuelve a donde estaba. Solo lee lo que dejó medidas.html en el equipo; no consulta la base. */
-function borradoresPendientes(){
-  var pre='lives_medidas_borrador|', porEstilo={}, i, k, x, pz;
+/* Pendientes (15/12/2026, pedido de Christian): buzón de mediciones dejadas como «Pendiente» en medidas.html.
+   Se guardan en la base (fichas_pendientes, registro Fi20): se continúan desde cualquier equipo. Cada auditora ve
+   las suyas; Christian y Rodrigo las de todas (Rodrigo solo mira). Reemplaza al aviso «Medición sin terminar», que
+   leía lo guardado en el celular.
+   Paso único: las mediciones sin terminar que quedaron en este equipo con la versión anterior (hasta 36 h, las que
+   la versión anterior todavía ofrecía) pasan solas al buzón de quien las dejó y salen del equipo. */
+function yoU(){
+  try{ var a=window.LIVES_SESION && window.LIVES_SESION.actual(); if(a && a.usuario) return String(a.usuario).trim(); }catch(e){}
+  return String((SES&&SES.auditora)||paramDe('usuario')||'').trim();
+}
+function borradoresDelEquipo(){
+  var pre='lives_medidas_borrador|', out=[], i, k, x, pz;
   try{
     for(i=0;i<window.localStorage.length;i++){
       k=window.localStorage.key(i);
@@ -1581,39 +1603,86 @@ function borradoresPendientes(){
       if(!x || !x.datos || !Object.keys(x.datos).length || Date.now()-x.ts>36*3600*1000) continue;
       pz=k.split('|');
       x.estilo = x.estilo || pz[2] || '';
-      if(!x.estilo) continue;
-      x.de = pz[1]||'';                 /* de quién es: en un equipo compartido cada una ve su nombre */
-      porEstilo[k]=x;
+      x.quien = x.quien || pz[1] || '';
+      if(!x.estilo || !x.quien) continue;
+      out.push({ k:k, b:x });
     }
   }catch(e){}
-  return Object.keys(porEstilo).map(function(e){ return porEstilo[e]; }).sort(function(a,b){ return b.ts-a.ts; });
+  return out;
 }
-var BORR_IDX=[];
-function pintarBorradoresIdx(){
-  var c=document.getElementById('pBorrIdx'), l=document.getElementById('borrIdxLista');
-  if(!c || !l) return;
-  BORR_IDX=borradoresPendientes();
-  if(!BORR_IDX.length){ c.style.display='none'; return; }
-  var ET={ TERMINADA:'Prenda terminada', ANTES_VAPOR:'Antes de vapor', CORTE:'Corte' }, VP={ ANTES:'Antes de vapor', DESPUES:'Después de vapor' };
+var PEND_MIG=false;
+function migrarBorradores(sigue){
+  var L=borradoresDelEquipo();
+  if(PEND_MIG || !L.length){ sigue(); return; }
+  PEND_MIG=true;
+  (function uno(i){
+    if(i>=L.length){ PEND_MIG=false; sigue(); return; }
+    var x=L[i];
+    sbEscribir('fichas_pendiente_guardar', { p_usuario:x.b.quien, p_id:null,
+        p_d:{ estado:x.b, origen:'equipo:'+x.k+'|'+x.b.ts } }).then(function(r){
+      if(r && r.ok){ try{ window.localStorage.removeItem(x.k); }catch(e){} }   /* si no llega, se intenta la próxima vez */
+      uno(i+1);
+    });
+  })(0);
+}
+var PENDS=[], PEND_PUEDE=false, PEND_TODOS=false;
+function cargarPendientes(){
+  migrarBorradores(function(){
+    var u=yoU();
+    if(!u){ PENDS=[]; pintarPendN(); return; }
+    sbEscribir('fichas_pendientes_mias', { p_usuario:u }).then(function(r){
+      if(!r || !r.ok) return;
+      PENDS=r.pendientes||[]; PEND_PUEDE=!!r.puede; PEND_TODOS=!!r.todos;
+      pintarPendN();
+      if(document.getElementById('pendVent').style.display==='flex') pintarPendientes();
+    });
+  });
+}
+function pintarPendN(){
+  var n=document.getElementById('pendN'); if(!n) return;
+  var m=PENDS.filter(function(p){ return p.mio; }).length;
+  n.textContent=m||''; n.className='pendN'+(m?' on':'');
+}
+var NOM_ET_P={ TERMINADA:'Prenda terminada', ANTES_VAPOR:'Antes de vapor', CORTE:'Corte' }, NOM_VP_P={ ANTES:'Antes de vapor', DESPUES:'Después de vapor' };
+function pintarPendientes(){
+  var l=document.getElementById('pendLista'); if(!l) return;
   var t=function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
-  l.innerHTML=BORR_IDX.map(function(b,i){
-    var n=Object.keys(b.datos).length;
-    return '<div class="ph" style="margin-top:8px;font-size:13px;color:#333;">'+(b.de?'<b>'+t(b.de)+'</b> · ':'')+'Estilo <b>'+t(b.estilo)+'</b>'+(b.grupo?' · '+t(b.grupo):'')+
-      ' · '+t(b.pv ? 'Prueba de vapor · '+(VP[b.vapor]||'') : (ET[b.etapa]||b.etapa||''))+(b.color?' · '+t(b.color):'')+
-      ' · '+n+' medida'+(n===1?'':'s')+' anotada'+(n===1?'':'s')+'</div>'+
-      '<button class="btn" style="width:100%;" onclick="continuarBorrador('+i+')">Continuar esa medición</button>';
+  if(!PENDS.length){ l.innerHTML='<div class="ph" style="margin:10px 0;">No tienes mediciones pendientes.</div>'; return; }
+  l.innerHTML=PENDS.map(function(p,i){
+    return '<div class="pendFila">'+
+      '<div class="pendTxt">'+(PEND_TODOS?'<b>'+t(p.quien)+'</b><br>':'')+'Estilo <b>'+t(p.estilo)+'</b>'+(p.grupo?' · '+t(p.grupo):'')+
+        ' · '+t(p.pv ? 'Prueba de vapor · '+(NOM_VP_P[p.vapor]||'') : (NOM_ET_P[p.etapa]||p.etapa||''))+(p.color?' · '+t(p.color):'')+
+        '<br><span class="pendSub">'+p.n+' medida'+(p.n===1?'':'s')+' anotada'+(p.n===1?'':'s')+' · '+t(p.fecha)+'</span></div>'+
+      (PEND_PUEDE ? '<div class="pendBtns"><button class="btn" onclick="pendienteContinuar('+i+')">Continuar</button>'+
+        '<button class="btn ghost" onclick="pendienteDescartar('+i+')">Descartar</button></div>' : '')+
+    '</div>';
   }).join('');
-  c.style.display='block';
 }
-function continuarBorrador(i){
-  var b=BORR_IDX[i]; if(!b) return;
-  location.href='medidas.html?estilo='+encodeURIComponent(b.estilo)+
-    '&tipo='+encodeURIComponent(b.tipo || (b.etapa==='CORTE'?'CORTE':'TECNICA'))+
-    '&grupo='+encodeURIComponent(b.grupo||'')+'&cliente='+encodeURIComponent(b.cliente||'')+
-    '&usuario='+encodeURIComponent((SES&&SES.auditora)||'')+'&retomar=1&de='+encodeURIComponent(b.de||'');
+function abrirPendientes(){
+  document.getElementById('pendVent').style.display='flex';
+  document.getElementById('pendAviso').style.display='none';
+  pintarPendientes(); cargarPendientes();
 }
-if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', pintarBorradoresIdx); else pintarBorradoresIdx();
-window.addEventListener('pageshow', pintarBorradoresIdx);   /* al volver con atrás desde la medición */
+function cerrarPendientes(){ document.getElementById('pendVent').style.display='none'; }
+function pendienteContinuar(i){
+  var p=PENDS[i]; if(!p) return;
+  location.href='medidas.html?estilo='+encodeURIComponent(p.estilo)+
+    '&tipo='+encodeURIComponent(p.tipo || (p.etapa==='CORTE'?'CORTE':'TECNICA'))+
+    '&grupo='+encodeURIComponent(p.grupo||'')+'&cliente='+encodeURIComponent(p.cliente||'')+
+    '&archivo='+encodeURIComponent(p.archivo||'')+
+    '&usuario='+encodeURIComponent((SES&&SES.auditora)||'')+'&pendiente='+encodeURIComponent(p.id);
+}
+function pendienteDescartar(i){
+  var p=PENDS[i]; if(!p) return;
+  if(!confirm('¿Descartar el pendiente del estilo '+p.estilo+(p.color?' · '+p.color:'')+' ('+p.n+' medidas)?\n\nSe pierden esas medidas anotadas.')) return;
+  sbEscribir('fichas_pendiente_cerrar', { p_usuario:yoU(), p_id:+p.id, p_como:'DESCARTADA', p_medicion:'' }).then(function(r){
+    if(!r || !r.ok){ var a=document.getElementById('pendAviso'); a.textContent='No se pudo descartar: '+((r&&r.error)||'sin conexión'); a.style.display='block'; return; }
+    cargarPendientes();
+  });
+}
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') cerrarPendientes(); });
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', cargarPendientes); else setTimeout(cargarPendientes, 0);
+window.addEventListener('pageshow', function(e){ if(e.persisted) cargarPendientes(); });   /* al volver con atrás desde la medición */
 
 function medir(estilo, tipo, grupo, cliente, archivo, version){
   var q='?estilo='+encodeURIComponent(estilo)+'&tipo='+encodeURIComponent(tipo)+
@@ -2118,7 +2187,7 @@ window.addEventListener('popstate', function(){
   };
 }catch(e){}})();</script>
 
-<script>window.LS_BOT={pagina:'',llave:'sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ',botones:{"FIC-B-FICHA": "button[onclick^=\"abrir(\"]", "FIC-B-INSTR": "button[onclick^=\"lsVideoInstr(\"]", "FIC-B-MR": "button[onclick*=\"historial.html\"]", "FIC-B-DASH": "button[onclick*=\"dashboard.html\"]", "FIC-B-PUNT": "button[onclick*=\"puntuacion.html\"]"}};</script>
+<script>window.LS_BOT={pagina:'',llave:'sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ',botones:{"FIC-B-FICHA": "button[onclick^=\"abrir(\"]", "FIC-B-PEND": "#btnPend", "FIC-B-INSTR": "button[onclick^=\"lsVideoInstr(\"]", "FIC-B-MR": "button[onclick*=\"historial.html\"]", "FIC-B-DASH": "button[onclick*=\"dashboard.html\"]", "FIC-B-PUNT": "button[onclick*=\"puntuacion.html\"]"}};</script>
 <!-- ===== lives-botones v1 · 2026-12-02 · control de botones por persona (bot_api). La pantalla declara window.LS_BOT = {pagina, botones:{CODIGO:selector}}.
      Esconde lo apagado y anota el uso. Si la base no responde, todo se ve. No reemplaza los permisos de guardar. ===== -->
 <script id="lsBotJs">(function(){
