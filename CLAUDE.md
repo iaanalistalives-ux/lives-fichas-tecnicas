@@ -156,6 +156,7 @@ Según las entradas por el portal de los últimos 30 días al 21/10/2026: 23 per
 ## Video de instrucciones (30/11/2026)
 - Botón «▶ Instrucciones» en la barra del buscador (`index.html`), junto a «Medidas Realizadas». Abre en una ventana el video `fichas/realizar_medidas.mp4` (cómo medir una prenda y revisar las medidas guardadas).
 - El video está en el almacén privado `instrucciones-videos` de Supabase; la pantalla pide un link firmado que vence en 10 minutos (bloque `lsVidCss` + `lsVidJs`, antes de lives-tema final). Sin link público ni botón de descarga.
+- Lista de videos (15/12/2026, bloque v1.1): el botón abre una lista (`VIDEOS_FICHAS` en `index.html`) con el video de celular y cuatro de computadora (horizontales): `fichas/pc_1_buscar_y_medir.mp4`, `fichas/pc_2_medidas_realizadas.mp4`, `fichas/pc_3_dashboard.mp4`, `fichas/pc_4_puntuacion.mp4`. En celular (700 px o menos) los de computadora no salen y abre directo el de celular. Los horizontales se ven más anchos. El botón conserva su interruptor `FIC-B-INSTR`.
 - El video y su generador viven en `AD\entregables\Videos_Instrucciones` (nunca en GitHub: muestra datos de la empresa). Si la pantalla cambia, se regenera y se reemplaza en el almacén.
 
 ## Subir fichas dentro del buscador (03/12/2026)

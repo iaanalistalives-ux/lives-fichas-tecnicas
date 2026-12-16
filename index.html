@@ -856,7 +856,7 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
       <button class="btn ghost" id="btnSync" onclick="refrescar()">Actualizar</button>
       <button class="btn ghost" id="btnPend" onclick="abrirPendientes()">Pendientes<span id="pendN" class="pendN"></span></button>
       <button class="btn ghost" onclick="location.href='historial.html'">Medidas Realizadas</button>
-      <button class="btn ghost" onclick="lsVideoInstr('fichas/realizar_medidas.mp4','Cómo medir una prenda y revisar las medidas')">▶ Instrucciones</button>
+      <button class="btn ghost" onclick="lsVideoInstr(VIDEOS_FICHAS,'Instrucciones')">▶ Instrucciones</button>
       <button class="btn ghost soloPC" onclick="location.href='dashboard.html'">Dashboard</button>
       <button class="btn ghost soloPC" onclick="location.href='puntuacion.html'">Puntuación</button>
       <button type="button" class="btn lsSubBtn" id="bSubir">+ Subir fichas</button>
@@ -2141,7 +2141,7 @@ window.addEventListener('popstate', function(){
 <script id="lsSbJs">(function(){try{var h=document.querySelector(".header");if(!h)return;h.setAttribute("data-ls-sin-barra","");var m=[];["quien"].forEach(function(i){var e=document.getElementById(i);if(e&&h.contains(e))m.push(e);});Array.prototype.forEach.call(h.querySelectorAll("a,button,select,input"),function(e){if(!m.some(function(x){return x===e||x.contains(e);}))m.push(e);});m=m.filter(function(e){return !m.some(function(x){return x!==e&&x.contains(e);});});if(!m.length)return;m.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1;});var b=document.createElement("div");b.className="lsSinBarra";m.forEach(function(e){b.appendChild(e);});h.parentNode.insertBefore(b,h);}catch(e){}})();</script>
 <!-- ===== fin lives-sin-barra v1 ===== -->
 
-<!-- ===== lives-video-instrucciones v1 · 2026-11-30 · botón «▶ Instrucciones»: abre el video de la herramienta
+<!-- ===== lives-video-instrucciones v1.1 · 2026-12-15 (lista de videos) · botón «▶ Instrucciones»: abre el video de la herramienta
      en una ventana dentro de la misma página. El video está en el almacén privado `instrucciones-videos`;
      la pantalla pide un link que vence en 10 minutos (no hay link público ni botón de descarga). ===== -->
 <style id="lsVidCss">
@@ -2153,8 +2153,23 @@ window.addEventListener('popstate', function(){
 #lsVid video{width:100%;max-width:560px;max-height:calc(100vh - 70px);background:#000;border-radius:12px;}
 #lsVid .lsVidMsg{color:#fff;font:600 14px 'Segoe UI',system-ui,sans-serif;text-align:center;max-width:420px;}
 @media (max-width:700px){button[onclick^="lsVideoInstr"]{padding:6px 10px!important;font-size:12px!important;min-height:34px!important;flex:0 0 auto!important;width:auto!important;} #lsVid{padding:6px;} #lsVid video{max-height:calc(100vh - 60px);border-radius:8px;}}
+#lsVid.ancho .lsVidCab,#lsVid.ancho video{max-width:min(1200px,calc((100vh - 70px)*16/9));}
+#lsVid .lsVidLista{display:flex;flex-direction:column;gap:8px;width:min(560px,92vw);margin-top:4px;}
+#lsVid .lsVidLista button{display:flex;align-items:center;gap:10px;text-align:left;color:#0E3B36;border:1.5px solid #CFE3DC;padding:10px 14px;}
+#lsVid .lsVidLista button>b{color:#0F7A5A;font-size:16px;}
+#lsVid .lsVidLista span{display:flex;flex-direction:column;gap:2px;}
+#lsVid .lsVidLista small{font-weight:500;color:#5B6B67;font-size:12.5px;}
+#lsVid .lsVidLista button:hover{border-color:#0F7A5A;background:#F2F8F6;}
 @media print{#lsVid{display:none!important;}}
 </style>
+<script>/* videos del botón «▶ Instrucciones» (15/12/2026): pc=true son de pantalla de computadora y no salen en el celular */
+var VIDEOS_FICHAS=[
+  {ruta:'fichas/realizar_medidas.mp4', titulo:'Realizar medidas · celular', sub:'Medir una prenda paso a paso en el celular'},
+  {ruta:'fichas/pc_1_buscar_y_medir.mp4', titulo:'Buscar y medir · computadora', sub:'Buscar la ficha, medir, dejar pendiente y guardar', pc:true},
+  {ruta:'fichas/pc_2_medidas_realizadas.mp4', titulo:'Medidas Realizadas · computadora', sub:'Ver, imprimir, corregir y eliminar una medición', pc:true},
+  {ruta:'fichas/pc_3_dashboard.mp4', titulo:'Dashboard · computadora', sub:'Indicadores, filtros y pestañas', pc:true},
+  {ruta:'fichas/pc_4_puntuacion.mp4', titulo:'Puntuación · computadora', sub:'Punto por punto y talla por talla', pc:true}
+];</script>
 <script id="lsVidJs">(function(){try{
   if(window.lsVideoInstr) return;
   var URL_SB='https://xxfufpddgoyhbotjmaiy.supabase.co', KEY='sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ';
@@ -2172,8 +2187,26 @@ window.addEventListener('popstate', function(){
     document.addEventListener('keydown',function(e){ if(e.key==='Escape' && caja.classList.contains('on')) cerrar(); });
   }
   function cerrar(){ try{ vid.pause(); vid.removeAttribute('src'); vid.load(); }catch(e){} caja.classList.remove('on'); }
-  window.lsVideoInstr=function(ruta, titulo){
-    armar(); tit.textContent=titulo||'Instrucciones'; msg.textContent='Cargando video…'; msg.style.display='block';
+  /* v1.1 (15/12/2026): si recibe una lista, primero muestra los videos para elegir */
+  function lista(items, titulo){
+    armar(); tit.textContent=titulo||'Instrucciones'; vid.style.display='none'; caja.classList.remove('ancho');
+    var cel=window.matchMedia('(max-width:700px)').matches;
+    var vis=items.filter(function(v){ return !(cel && v.pc); });
+    if(vis.length===1){ window.lsVideoInstr(vis[0].ruta, vis[0].titulo, vis[0].pc); return; }
+    msg.style.display='block'; msg.textContent='';
+    var ul=document.createElement('div'); ul.className='lsVidLista';
+    vis.forEach(function(v){
+      var b=document.createElement('button'); b.type='button';
+      b.innerHTML='<b>▶ </b><span><b></b><small></small></span>';
+      b.querySelector('span b').textContent=v.titulo; b.querySelector('small').textContent=v.sub||'';
+      b.onclick=function(){ window.lsVideoInstr(v.ruta, v.titulo, v.pc); };
+      ul.appendChild(b);
+    });
+    msg.appendChild(ul); caja.classList.add('on');
+  }
+  window.lsVideoInstr=function(ruta, titulo, horizontal){
+    if(Array.isArray(ruta)){ lista(ruta, titulo); return; }
+    armar(); caja.classList.toggle('ancho', !!horizontal); tit.textContent=titulo||'Instrucciones'; msg.textContent='Cargando video…'; msg.style.display='block';
     vid.style.display='none'; caja.classList.add('on');
     var llave=(window.LIVES_SESION && window.LIVES_SESION.llave) ? window.LIVES_SESION.llave() : Promise.resolve(null);
     llave.then(function(tk){
