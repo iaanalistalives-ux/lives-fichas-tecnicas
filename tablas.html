@@ -881,11 +881,19 @@ function palabras(page){
       if(trozos.length<=1){
         out.push({t:t, x0:x, x1:x+an, y:y});
       }else{
-        var largo=(it.str||'').length||1, cur=0;
-        trozos.forEach(function(tr){
+        /* Número dentro del nombre del punto (19/12/2026): en 25072 PAK-163 el
+           «3» de «LARGO DE MANGA… – 3 PTS» caía cerca de la columna XS y se sumaba
+           a su medida (3 + 32 = 35). Un número que en el mismo texto tiene letras
+           después es parte de la descripción (marca `enTexto`) y nunca va a una
+           talla. Los números al final del texto, sin letras después, siguen igual.
+           Un signo sin cifras de ese mismo texto («ANCHO DE ESCOTE /») también es
+           del nombre: se une con la palabra que sigue, como antes. */
+        var largo=(it.str||'').length||1, cur=0, ultLetra=-1;
+        trozos.forEach(function(tr, k){ if(/[A-ZÁÉÍÓÚÑ]/i.test(tr)) ultLetra=k; });
+        trozos.forEach(function(tr, k){
           var idx=(it.str||'').indexOf(tr,cur);
           var px=x+an*(idx/largo), pw=an*(tr.length/largo);
-          out.push({t:tr, x0:px, x1:px+pw, y:y});
+          out.push({t:tr, x0:px, x1:px+pw, y:y, enTexto:(k<ultLetra) || (ultLetra>=0 && !/\d/.test(tr))});
           cur=idx+tr.length;
         });
       }
@@ -898,7 +906,7 @@ function palabras(page){
 function unir(pal){
   var out=[], i=0;
   while(i<pal.length){
-    var t=pal[i].t, x0=pal[i].x0, x1=pal[i].x1, y=pal[i].y;
+    var t=pal[i].t, x0=pal[i].x0, x1=pal[i].x1, y=pal[i].y, enT=!!pal[i].enTexto;
     while(i+1<pal.length){
       var s=pal[i+1].t;
       var junta = (t.slice(-1)==='/' || s.charAt(0)==='/');
@@ -906,7 +914,7 @@ function unir(pal){
         t+=s; x1=pal[i+1].x1; i++;
       }else break;
     }
-    out.push({t:t, x0:x0, x1:x1, y:y});
+    out.push({t:t, x0:x0, x1:x1, y:y, enTexto:enT});
     i++;
   }
   return out;
@@ -1003,7 +1011,13 @@ function leerPagina(page, cm, hered){
       if(!r.length || r[0].y >= yCab-2) return null;   // solo debajo del encabezado
       var cod = r[0].t.trim().toUpperCase();
       if(!reCod.test(cod)) return null;
-      var u = unir(r.slice(1));
+      /* Las palabras del nombre del punto y los números de las medidas se juntan
+         por separado (19/12/2026): en 29174 el nombre largo se monta sobre la columna
+         XS y sus palabras quedaban entre «1/» y «4» de «2 1/ 4»; la fracción no se
+         unía, «1/» se perdía y salía 2 + 4 = 6. */
+      var esTxt = function(w){ return w.enTexto || /[A-ZÁÉÍÓÚÑ]/i.test(w.t); };
+      var u = unir(r.slice(1).filter(esTxt)).concat(unir(r.slice(1).filter(function(w){ return !esTxt(w); })))
+                .sort(function(a,b){ return a.x0-b.x0; });
       // margen: la mitad de la separación entre columnas (formatos con
       // columnas vacías intercaladas tienen las tallas muy separadas)
       var xs = orden.map(function(o){ return cols[o]; }).sort(function(a,b){return a-b;});
@@ -1020,7 +1034,7 @@ function leerPagina(page, cm, hered){
       u.forEach(function(w){
         var t=w.t.trim();
         var cen=(w.x0+w.x1)/2;
-        if(RE_FRAC.test(t)||RE_NUM.test(t)){
+        if(!w.enTexto && (RE_FRAC.test(t)||RE_NUM.test(t))){   /* número del nombre del punto: no es medida (19/12/2026) */
           // los números a la izquierda de la primera talla son columnas
           // auxiliares (Nº de piezas, % de encogimiento): se ignoran
           var limIzq = (xIzq===null||xIzq===undefined) ? x0col-sep : Math.max(xIzq, x0col-sep);
