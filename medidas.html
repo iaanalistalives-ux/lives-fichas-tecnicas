@@ -2207,8 +2207,8 @@ function tocarDestino(i){
 }
 
 /* ===== Orden de corte y partida al medir corte (04/12/2026, pedido de Christian) =====
-   Solo cuando se mide «Corte» (no en prueba de vapor). Salen de la base de partidas para el estilo, el grupo y el color
-   elegidos; si ningún color calza, salen todas las del grupo con su color. Se elige la orden de corte y luego la partida
+   Solo cuando se mide «Corte» (no en prueba de vapor). Salen de la base de partidas, la liquidación de corte y la hoja de
+   corte (Fi21, 21/12/2026) para el estilo, el grupo y el color elegidos; si ningún color calza, se mide sin ellas. Se elige la orden de corte y luego la partida
    de esa orden; con una sola opción queda elegida. Obligatorias si hay opciones. Sin señal, o si la base no tiene
    partidas del grupo, no detienen a la auditora. Se guardan y salen en Medidas Realizadas. */
 var OCP_BASE=[], OCP_OK=false, OC_SEL='', PART_SEL='', OCP_LISTA='', OCP_OC=[], OCP_PART=[];
@@ -2223,7 +2223,16 @@ function ocpDe(){
   var g=colNorm(grupoMed()), c=colNorm(COLOR);
   var dg=OCP_BASE.filter(function(x){ return g && colNorm(x.grupo)===g; });
   var l=c ? dg.filter(function(x){ return colNorm(x.color)===c; }) : [];
-  return { filas:(l.length ? l : dg), todas:(!l.length && dg.length>0), hay:dg.length>0 };
+  /* 21/12/2026: si ninguno es igual, solo los que se escriben parecido (BLACK N = BLACK) o son parte de un color
+     compuesto (BLACK / NAVY), con su color a la vista. Nunca se ofrecen las órdenes de otro color. */
+  var par=false;
+  if(c && !l.length){ l=dg.filter(function(x){ return ocpColorParecido(COLOR,x.color); }); par=l.length>0; }
+  return { filas:l, parecidas:par, sinColor:(!l.length && dg.length>0), hay:l.length>0 };
+}
+function ocpColorParecido(a,b){
+  function partes(t){ return String(t||'').split(/[\/+]/).map(colNorm).filter(Boolean); }
+  var A=partes(a), B=partes(b);
+  return A.some(function(x){ return B.some(function(y){ return x===y || x.indexOf(y+' ')===0 || y.indexOf(x+' ')===0; }); });
 }
 function ocpEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 function pintarOcPart(){
@@ -2233,7 +2242,8 @@ function pintarOcPart(){
   var d=ocpDe(), lis=document.getElementById('ocpListas');
   if(!d.hay){
     lis.style.display='none'; OC_SEL=''; PART_SEL='';
-    txt('avisoOcPart','La base no tiene órdenes de corte de este grupo: se guarda sin ellas.');
+    txt('avisoOcPart', d.sinColor ? 'No hay orden de corte registrada para el color '+COLOR+': puedes medir y se guarda sin ella.'
+                                  : 'No hay órdenes de corte registradas de este grupo: se guarda sin ellas.');
     return;
   }
   lis.style.display='block';
@@ -2242,11 +2252,11 @@ function pintarOcPart(){
   ocs.sort();
   var firma=COLOR+'|'+ocs.join('|');
   if(ocs.indexOf(OC_SEL)<0) OC_SEL='';
-  if(ocs.length===1 && !OC_SEL && firma!==OCP_LISTA) OC_SEL=ocs[0];
+  if(ocs.length===1 && !OC_SEL && !d.parecidas && firma!==OCP_LISTA) OC_SEL=ocs[0];
   OCP_LISTA=firma; OCP_OC=ocs;
   document.getElementById('pOc').innerHTML=ocs.map(function(o,i){
     return '<button type="button" class="pill'+(o===OC_SEL?' on':'')+'" onclick="tocarOc('+i+')">'+ocpEsc(o)+
-      (d.todas?' · '+ocpEsc(colDe[o].join(' / ')):'')+'</button>'; }).join('');
+      (d.parecidas?' · '+ocpEsc(colDe[o].join(' / ')):'')+'</button>'; }).join('');
   var ps=[];
   d.filas.forEach(function(x){ if(x.oc===OC_SEL && ps.indexOf(x.partida)<0) ps.push(x.partida); });
   ps.sort();
@@ -2256,7 +2266,7 @@ function pintarOcPart(){
   document.getElementById('pPart').innerHTML = !OC_SEL
     ? '<div class="avisoCombo" style="margin-top:0">Elige primero la orden de corte.</div>'
     : ps.map(function(x,i){ return '<button type="button" class="pill'+(x===PART_SEL?' on':'')+'" onclick="tocarPart('+i+')">'+ocpEsc(x)+'</button>'; }).join('');
-  txt('avisoOcPart', d.todas ? 'Ninguna orden de corte tiene el color '+COLOR+': salen todas las del grupo, con su color.' : '');
+  txt('avisoOcPart', d.parecidas ? 'Ninguna orden de corte dice exactamente '+COLOR+': salen las de color parecido, con su color.' : '');
 }
 function tocarOc(i){ var o=OCP_OC[i]; if(o!==OC_SEL){ OC_SEL=o; PART_SEL=''; } pintarOcPart(); }
 function tocarPart(i){ PART_SEL=OCP_PART[i]; pintarOcPart(); }
