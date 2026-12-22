@@ -693,6 +693,17 @@ input.txt.colOk{border-color:var(--sage);font-weight:700;color:var(--sage);}
 .antesLinea{font-size:13px;margin:-2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--warm-light);color:#333;}
 .antesLinea b{color:var(--sage);}
 .obsVapor{width:100%;box-sizing:border-box;min-height:84px;resize:vertical;font-family:inherit;font-size:15px;padding:10px 12px;height:auto;}
+/* fotos tomadas al medir (22/12/2026) */
+.ftBtns{display:flex;gap:10px;margin-top:12px;}
+.ftBtns .btn{flex:1;min-width:0;padding-left:8px;padding-right:8px;}
+.ftLis{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px;margin-top:12px;}
+.ftUna{border:1px solid #DCE5E2;border-radius:8px;overflow:hidden;background:#F1F6F4;position:relative;}
+.ftUna img,.ftUna .ftVac{display:block;width:100%;height:120px;object-fit:cover;background:#E6EEEB;}
+.ftUna input{width:100%;box-sizing:border-box;border:0;border-top:1px solid #DCE5E2;padding:9px 8px;font-family:inherit;font-size:16px;background:#fff;color:#1F2937;}
+.ftUna .ftX{position:absolute;top:5px;right:5px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(14,59,54,.85);color:#fff;font-size:17px;font-weight:800;cursor:pointer;}
+.ftUna .ftEst{font-size:12px;font-weight:700;padding:6px 8px;color:#5F726C;}
+.ftUna .ftEst.mal{color:#B42318;}
+.ftUna .ftEst button{font:inherit;text-decoration:underline;border:0;background:none;color:inherit;padding:4px 0;cursor:pointer;}
 .num{display:flex;align-items:center;gap:12px;}
 .num button{width:44px;height:44px;border-radius:8px;border:1.5px solid var(--warm);background:#fff;color:var(--sage);font-size:22px;font-weight:700;cursor:pointer;}
 .num b{font-size:26px;min-width:34px;text-align:center;}
@@ -1007,6 +1018,8 @@ body.capAbierta #btnDib{display:none!important;}
   </div>
 </div>
 
+<input type="file" id="ftCam" accept="image/*" capture="environment" onchange="ftAgregar(this)" style="display:none">
+<input type="file" id="ftGal" accept="image/*" multiple onchange="ftAgregar(this)" style="display:none">
 <div id="medir" style="display:none;">
   <div class="avance">
     <div class="avFila">
@@ -1313,7 +1326,7 @@ function midiendoEstaba(){
 function estadoActual(){
   return { ts:Date.now(), nv:1,
     grupo:GRUPO, etapa:ETAPA, combo:COMBO, color:COLOR, destinos:DESTINOS, ocSel:OC_SEL, partSel:PART_SEL,
-    pv:PVAPOR, vapor:VAPOR, obs:OBS, vref:VREF, vsin:VSIN,
+    pv:PVAPOR, vapor:VAPOR, obs:OBS, fotos:ftListas(), vref:VREF, vsin:VSIN,
     estilo:PAR.estilo||'', tipo:PAR.tipo||'', cliente:PAR.cliente||'', quien:SES.auditora||'',
     archivo:(ESPEC&&ESPEC.archivo)||'',   /* la tabla con la que se midió: al continuar se abre esa misma */
     taller:SES.taller, ficha:FICHA, datos:DATOS, prendas:PRENDAS, tact:TACT, pact:PACT, idEnvio:ID_ENVIO };
@@ -1395,7 +1408,7 @@ function borradorContinuar(){
   /* la medición vuelve con su grupo; las de antes del 17/11/2026 no lo traen: eran de la ficha más reciente */
   if(BORR.grupo) GRUPO=BORR.grupo;
   else if(!GRUPO){ var _vs=VARIANTES.slice().sort(recienteVar); GRUPO=_vs.length ? (gruposDeVar(_vs[0])[0]||'') : ''; }
-  PVAPOR=!!BORR.pv; VAPOR=PVAPOR?(BORR.vapor||''):''; OBS=PVAPOR?(BORR.obs||''):'';
+  PVAPOR=!!BORR.pv; VAPOR=PVAPOR?(BORR.vapor||''):''; OBS=BORR.obs||''; ftDeEstado(BORR.fotos);
   VREF=(PVAPOR&&VAPOR==='DESPUES')?(BORR.vref||''):''; VSIN=!!(PVAPOR&&BORR.vsin); VANTES=null;
   if(VREF) cargarAntes(VREF);
   ETAPA=BORR.etapa||ETAPA; COMBO=BORR.combo||''; COLOR=BORR.color||''; LINEA_OK=true;
@@ -1424,7 +1437,7 @@ function reiniciarElecciones(){
 }
 /* deja la pantalla como al entrar (elegir color, etapa, línea), sin medidas en memoria */
 function volverAConfig(){
-  borradorBorrar(); midiendoMarca(false); DATOS={}; PRENDAS={}; ID_ENVIO=''; PUNTO=null; DIF=null; OBS=""; SUCIO=false; PEND_ID='';
+  borradorBorrar(); midiendoMarca(false); DATOS={}; PRENDAS={}; ID_ENVIO=''; PUNTO=null; DIF=null; OBS=""; FOTOS=[]; SUCIO=false; PEND_ID='';
   var capa=document.getElementById('capa'); if(capa) capa.innerHTML='';
   document.body.classList.remove('capAbierta');
   document.getElementById('medir').style.display='none';
@@ -1486,18 +1499,19 @@ function salVentana(){
 }
 function salCerrar(){ var v=document.getElementById('salVent'); if(v) v.style.display='none'; }
 function salSinGuardar(){
-  salCerrar(); SUCIO=false; DATOS={}; PRENDAS={}; borradorBorrar(); midiendoMarca(false);
+  salCerrar(); SUCIO=false; DATOS={}; PRENDAS={}; OBS=''; FOTOS=[]; borradorBorrar(); midiendoMarca(false);
   salirDeMedir();
 }
 /* «Pendiente»: guarda la medición a medias en la base y deja la pantalla libre */
 function dejarPendiente(){
   if(!F || !Object.keys(DATOS).length){ alert('No hay medidas anotadas.'); return; }
   var u=yoU(); if(!u){ alert('No llegó tu usuario. Abre la herramienta desde el portal.'); return; }
-  var ob=document.getElementById('obsVapor'); if(PVAPOR && ob) OBS=ob.value;
+  var ob=document.getElementById('obsVapor'); if(ob) OBS=ob.value;
   if(!ID_ENVIO) ID_ENVIO=nuevoIdEnvio();   /* el mismo con el que se guardará al terminar: no se duplica */
   var enVent=document.getElementById('salVent').style.display==='flex';
   var aviso=enVent ? document.getElementById('salAviso') : document.getElementById('avisoGuardar');
   var btns=enVent ? document.querySelectorAll('#salVent button') : document.querySelectorAll('#finBox .accs .btn');
+  ftAntesDeGuardar(aviso, btns, function(){
   Array.prototype.forEach.call(btns,function(b){ b.disabled=true; });
   if(aviso){ aviso.style.display='block'; aviso.innerHTML='<div class="ok" style="margin-top:12px;">Guardando como pendiente…</div>'; }
   var e=estadoActual(), n=Object.keys(DATOS).length;
@@ -1510,7 +1524,7 @@ function dejarPendiente(){
     }
     salCerrar();
     var nom=F.nombre, col=COLOR;
-    DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null; SUCIO=false; ID_ENVIO=''; PEND_ID='';
+    DATOS={}; PRENDAS={}; OBS=''; FOTOS=[]; PUNTO=null; DIF=null; SUCIO=false; ID_ENVIO=''; PEND_ID='';
     borradorBorrar(); midiendoMarca(false);
     var capa=document.getElementById('capa'); if(capa) capa.innerHTML='';
     document.body.classList.remove('capAbierta');
@@ -1521,6 +1535,7 @@ function dejarPendiente(){
       '<button class="btn full" onclick="volverBuscador()">Volver al buscador</button>'+
       '<button class="btn ghost full" style="margin-top:10px;" onclick="medirOtraVez()">Medir otra prenda de este estilo</button></div>';
     verBotonDibujo(); window.scrollTo(0,0);
+  });
   });
 }
 /* vuelve a abrir el formulario del mismo estilo, sin el pendiente que se acaba de cerrar */
@@ -2435,7 +2450,7 @@ function empezar(forzar){
      !confirm('La prueba antes de vapor es del color '+mA.color+' y elegiste '+COLOR+'. ¿Seguir así?')) return;
   /* 15/12/2026: empezar una medición nueva no toca los pendientes: siguen en el buzón */
   BORR=null; PEND_ID=''; SUCIO=false;
-  DATOS={}; PRENDAS={}; ID_ENVIO=''; OBS="";
+  DATOS={}; PRENDAS={}; ID_ENVIO=''; OBS=""; FOTOS=[];
   F.tallas.forEach(function(t){ PRENDAS[t]=1; });
   TACT=F.tallas[0]; PACT=1;
   if(mA){   /* las mismas prendas por talla que la prueba antes */
@@ -3209,6 +3224,117 @@ function resumenTallas(){
   }).join('  ·  ');
 }
 
+/* ---------- Comentario y fotos al medir (22/12/2026, pedido de Christian) ----------
+   Al final de la hoja, en todas las mediciones: un comentario y hasta 10 fotos con nota corta, todo opcional.
+   Cada foto se reduce en el celular y sube al tomarla (almacén privado `fichas-fotos`); al guardar viaja solo su ruta.
+   Si una no sube, se reintenta al guardar y se puede guardar sin ella: las medidas no se detienen por una foto. */
+var FOTOS=[], FT_MAX=10, FT_N=0;
+function ftEsc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function ftListas(){ return FOTOS.filter(function(f){ return f.ruta; }).map(function(f){ return { ruta:f.ruta, nota:String(f.nota||'').trim() }; }); }
+function ftDeEstado(l){ FOTOS=(l||[]).map(function(f){ return { k:++FT_N, ruta:f.ruta, nota:f.nota||'' }; }); ftFirmar(); }
+function ftLlave(){ return (window.LIVES_SESION ? window.LIVES_SESION.llave() : Promise.resolve(null)).then(function(t){ return t||SB_KEY; }, function(){ return SB_KEY; }); }
+function ftFirmar(){   /* fotos de un pendiente: se vuelven a mostrar con un enlace que vence en 6 horas */
+  var l=FOTOS.filter(function(f){ return f.ruta && !f.ver; }); if(!l.length) return;
+  ftLlave().then(function(tk){
+    return fetch(SB_URL+'/storage/v1/object/sign/fichas-fotos', { method:'POST',
+      headers:{ apikey:SB_KEY, Authorization:'Bearer '+tk, 'Content-Type':'application/json' },
+      body:JSON.stringify({ expiresIn:21600, paths:l.map(function(f){ return f.ruta; }) }) });
+  }).then(function(r){ return r.ok?r.json():[]; }).then(function(d){
+    (d||[]).forEach(function(x){ l.forEach(function(f){ if(x && x.signedURL && x.path===f.ruta) f.ver=SB_URL+'/storage/v1'+x.signedURL; }); });
+    ftPintar();
+  }).catch(function(){});
+}
+function ftElegir(id){
+  if(FOTOS.length>=FT_MAX){ alert('Máximo '+FT_MAX+' fotos por medición.'); return; }
+  borradorGuardar(); document.getElementById(id).click();
+}
+function ftReducir(file){
+  function lienzo(img,w,h){
+    var e=Math.min(1,1600/Math.max(w,h)), c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(w*e)); c.height=Math.max(1,Math.round(h*e));
+    var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+    return new Promise(function(ok,no){ c.toBlob(function(b){ b?ok(b):no(new Error('foto')); },'image/jpeg',0.82); });
+  }
+  function clasica(){
+    return new Promise(function(ok,no){
+      var u=URL.createObjectURL(file), i=new Image();
+      i.onload=function(){ lienzo(i,i.naturalWidth,i.naturalHeight).then(ok,no).then(function(){ URL.revokeObjectURL(u); }); };
+      i.onerror=function(){ URL.revokeObjectURL(u); no(new Error('foto')); }; i.src=u;
+    });
+  }
+  if(!window.createImageBitmap) return clasica();
+  return createImageBitmap(file).then(function(b){ return lienzo(b,b.width,b.height); }).catch(clasica);
+}
+function ftAgregar(inp){
+  var l=Array.prototype.slice.call(inp.files||[]); inp.value='';
+  if(!l.length) return;
+  var caben=FT_MAX-FOTOS.length;
+  if(l.length>caben){ alert('Máximo '+FT_MAX+' fotos por medición. Se agregan '+caben+'.'); l=l.slice(0,caben); }
+  l.forEach(function(file){
+    var f={ k:++FT_N, nota:'', est:'sube' }; FOTOS.push(f);
+    f.va=ftReducir(file).then(function(b){ f.blob=b; f.ver=URL.createObjectURL(b); ftPintar(); return ftSubir(f); },
+      function(){ FOTOS=FOTOS.filter(function(x){ return x!==f; }); ftPintar(); alert('No se pudo leer esa foto. Intenta tomarla de nuevo.'); });
+  });
+  ftPintar();
+}
+function ftSubir(f){
+  if(f.ruta || !f.blob) return Promise.resolve();
+  var hoy=new Date(Date.now()-5*3600000).toISOString().slice(0,10);
+  var ruta=hoy+'/F'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)+f.k.toString(36)+'.jpg';
+  var ctl=window.AbortController?new AbortController():null, rel=setTimeout(function(){ if(ctl) ctl.abort(); },40000);
+  f.est='sube'; ftPintar();
+  return ftLlave().then(function(tk){
+    return fetch(SB_URL+'/storage/v1/object/fichas-fotos/'+ruta, { method:'POST', body:f.blob, signal:ctl?ctl.signal:undefined,
+      headers:{ apikey:SB_KEY, Authorization:'Bearer '+tk, 'Content-Type':'image/jpeg', 'x-upsert':'false' } });
+  }).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); f.ruta=ruta; f.est=''; f.blob=null; })
+    .catch(function(){ f.est='mal'; })
+    .then(function(){ clearTimeout(rel); if(FOTOS.indexOf(f)>=0){ borradorGuardar(); ftPintar(); } });
+}
+function ftDe(k){ return FOTOS.filter(function(f){ return f.k===k; })[0]; }
+function ftReintentar(k){ var f=ftDe(k); if(f) f.va=ftSubir(f); }
+function ftNota(k,v){ var f=ftDe(k); if(f){ f.nota=v; borradorGuardar(); } }
+function ftQuitar(k){
+  if(!confirm('¿Quitar esta foto?')) return;
+  FOTOS=FOTOS.filter(function(f){ return f.k!==k; }); borradorGuardar(); ftPintar();
+}
+function ftPintar(){
+  var c=document.getElementById('ftLis'); if(!c) return;
+  /* si está escribiendo una nota no se redibuja debajo del dedo: solo se actualizan imagen y estado */
+  var ks=FOTOS.map(function(f){ return f.k; }).join(',');
+  if(c.getAttribute('data-ks')!==ks){
+    c.setAttribute('data-ks',ks);
+    c.innerHTML=FOTOS.map(function(f){
+      return '<div class="ftUna" id="ft'+f.k+'"><div class="ftImg"></div><button type="button" class="ftX" aria-label="Quitar foto" onclick="ftQuitar('+f.k+')">✕</button>'+
+        '<input maxlength="120" placeholder="Nota (opcional)" value="'+ftEsc(f.nota)+'" oninput="ftNota('+f.k+',this.value)"><div class="ftEst"></div></div>';
+    }).join('');
+  }
+  FOTOS.forEach(function(f){
+    var d=document.getElementById('ft'+f.k); if(!d) return;
+    var i=d.querySelector('.ftImg'), e=d.querySelector('.ftEst');
+    if(i.getAttribute('data-v')!==(f.ver||'')||!i.firstChild){ i.setAttribute('data-v',f.ver||''); i.innerHTML=f.ver?'<img alt="Foto de la prenda" src="'+ftEsc(f.ver)+'">':'<div class="ftVac"></div>'; }
+    e.className='ftEst'+(f.est==='mal'?' mal':''); e.style.display=f.est?'block':'none';
+    e.innerHTML=f.est==='mal'?'No subió. <button type="button" onclick="ftReintentar('+f.k+')">Reintentar</button>':(f.est?'Subiendo…':'');
+  });
+  var n=document.getElementById('ftNum'); if(n) n.textContent=FOTOS.length?FOTOS.length+' de '+FT_MAX+' fotos':'';
+}
+/* antes de guardar: espera las que están subiendo, reintenta las que fallaron y, si alguna no sube, pregunta */
+var FT_ESPERA=false;
+function ftAntesDeGuardar(aviso, btns, seguir){
+  if(FT_ESPERA) return;
+  if(FOTOS.every(function(f){ return f.ruta; })){ seguir(); return; }
+  FT_ESPERA=true;
+  Array.prototype.forEach.call(btns,function(b){ b.disabled=true; });
+  if(aviso){ aviso.style.display='block'; aviso.innerHTML='<div class="ok" style="margin-top:12px;">Subiendo fotos…</div>'; }
+  Promise.all(FOTOS.map(function(f){ return f.est==='mal'?ftSubir(f):(f.va||Promise.resolve()); })).then(function(){
+    FT_ESPERA=false;
+    Array.prototype.forEach.call(btns,function(b){ b.disabled=false; });
+    if(aviso) aviso.innerHTML='';
+    var n=FOTOS.filter(function(f){ return !f.ruta; }).length;
+    if(n && !confirm((n===1?'1 foto no subió':n+' fotos no subieron')+' por falta de señal.\n\nAceptar: seguir sin '+(n===1?'ella':'ellas')+'.\nCancelar: quedarte aquí y reintentar.')) return;
+    seguir();
+  });
+}
+
 function pintarResumen(){
   var caja=document.getElementById('finBox');
   if(!caja) return;
@@ -3243,13 +3369,14 @@ function pintarResumen(){
        'Todas las medidas dentro de tolerancia</div></div>';
   }
 
-  if(PVAPOR){
-    h+='<div class="sectitle">Comentario de la prueba de vapor</div>'+
-       '<div class="panel"><div class="ph">'+nomEtapaAct()+'. Anota lo que observaste (opcional).</div>'+
+    h+='<div class="sectitle">Comentario y fotos</div>'+
+       '<div class="panel"><div class="ph">'+(PVAPOR?nomEtapaAct()+'. ':'')+'Anota o fotografía lo que encontraste en la prenda (opcional).</div>'+
        '<textarea class="txt obsVapor" id="obsVapor" maxlength="1000" placeholder="Escribe aquí tu comentario" '+
        'oninput="OBS=this.value;borradorGuardar();">'+
-       String(OBS||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>';
-  }
+       String(OBS||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea>'+
+       '<div class="ftBtns"><button type="button" class="btn ghost" onclick="ftElegir(\'ftCam\')">Tomar foto</button>'+
+       '<button type="button" class="btn ghost" onclick="ftElegir(\'ftGal\')">Elegir de galería</button></div>'+
+       '<div class="ftLis" id="ftLis"></div><div class="ph" id="ftNum" style="margin:8px 0 0;"></div></div>';
   h+='<div class="sectitle">Guardar auditoría</div>'+
      '<div class="panel"><div class="ph">Puedes seguir midiendo. Guarda cuando termines, o toca «Pendiente» para terminarla después.</div>'+
      '<div class="accs"><button class="btn" onclick="decidir(\'APROBADO\')">Aprobar y guardar</button>'+
@@ -3257,6 +3384,7 @@ function pintarResumen(){
      '<button class="btn ghost" onclick="dejarPendiente()">Pendiente</button></div>'+
      '<div id="avisoGuardar"></div></div>';
   caja.innerHTML=h;
+  ftPintar();
 }
 
 var ID_ENVIO='';
@@ -3264,15 +3392,20 @@ function nuevoIdEnvio(){
   return 'E'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 }
 function decidir(r){
+  if(!Object.keys(DATOS).length){ alert('No hay medidas registradas.'); return; }
+  ftAntesDeGuardar(document.getElementById('avisoGuardar'), document.querySelectorAll('#finBox .accs .btn'), function(){ decidirYa(r); });
+}
+function decidirYa(r){
   var det=Object.keys(DATOS).map(function(k){
     var d=DATOS[k];
     return { talla:d.talla, prenda:d.prenda, cod:d.cod, dif:d.dif, difTxt:d.txtDif,
              esp:d.esp, real:d.val, tol:d.tol, ok:d.ok };
   });
   if(!det.length){ alert('No hay medidas registradas.'); return; }
-  var ob=document.getElementById('obsVapor'); if(PVAPOR && ob) OBS=ob.value;
+  var ob=document.getElementById('obsVapor'); if(ob) OBS=ob.value;
+  var fts=ftListas();
   if(!confirm('¿Guardar esta '+(PVAPOR?'PRUEBA DE VAPOR ('+(NOM_VAPOR[VAPOR]||'')+')':'auditoría')+' como '+r+'?\n\n'+det.length+' medidas · '+
-      det.filter(function(x){return !x.ok;}).length+' fuera de tolerancia')) return;
+      det.filter(function(x){return !x.ok;}).length+' fuera de tolerancia'+(fts.length?' · '+fts.length+' foto'+(fts.length===1?'':'s'):''))) return;
 
   var prendas={};
   F.tallas.forEach(function(t){
@@ -3304,7 +3437,7 @@ function decidir(r){
                taller:SES.taller, auditora:SES.auditora,
                fileId:ESPEC.fileId||'', archivo:ESPEC.archivo||'',
                tallas:Object.keys(prendas), prendas:prendas, resultado:r,
-               pruebaVapor:PVAPOR, vapor:(PVAPOR?VAPOR:''), obs:(PVAPOR?String(OBS||'').trim():''),
+               pruebaVapor:PVAPOR, vapor:(PVAPOR?VAPOR:''), obs:String(OBS||'').trim(), fotos:fts,
                vaporRef:((PVAPOR&&VAPOR==='DESPUES')?VREF:'') },
          det: det },
     function(res){
@@ -3318,7 +3451,7 @@ function decidir(r){
       }
       /* 02/12/2026: lo guardado sale también de la memoria. Si no, al salir de la pantalla (pagehide) o
          bloquear el celular, el borrador se volvía a grabar como «sin terminar» y sin su número de envío. */
-      DATOS={}; PRENDAS={}; OBS=''; PUNTO=null; DIF=null; SUCIO=false;
+      DATOS={}; PRENDAS={}; OBS=''; FOTOS=[]; PUNTO=null; DIF=null; SUCIO=false;
       ID_ENVIO=''; borradorBorrar(); midiendoMarca(false);
       /* si era un pendiente, sale del buzón (si esta llamada no llega, la base lo cierra sola por el id de envío) */
       if(PEND_ID){ sbEscribir('fichas_pendiente_cerrar', { p_usuario:yoU(), p_id:+PEND_ID, p_como:'GUARDADA', p_medicion:String(res.id||'') }); PEND_ID=''; }
@@ -3327,7 +3460,7 @@ function decidir(r){
         '<span class="codigo">Código: '+(res.id||'—')+'</span></div>'+
         '<div class="panel"><div class="pt">'+F.nombre+'</div><div class="ph">'+
         det.length+' medidas · '+det.filter(function(x){return !x.ok;}).length+
-        ' fuera de tolerancia · '+(res.auditora||SES.auditora)+' · '+(res.taller||SES.taller)+'</div></div>'+
+        ' fuera de tolerancia · '+(fts.length?(res.repetido?fts.length:(res.fotos||0))+' foto'+((res.repetido?fts.length:(res.fotos||0))===1?'':'s')+' · ':'')+(res.auditora||SES.auditora)+' · '+(res.taller||SES.taller)+'</div></div>'+
         '<button class="btn full" onclick="volverBuscador()">Volver al buscador</button>'+
         '<button class="btn ghost full" style="margin-top:10px;" onclick="medirOtraVez()">Medir otra vez este estilo</button></div>';
       window.scrollTo(0,0);

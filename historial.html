@@ -829,6 +829,27 @@ html[data-tema="oscuro"] #elimCaja button.si{background:var(--rose);border-color
 .mCorr{display:inline-block;background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;border-radius:5px;font-size:11px;font-weight:800;padding:1px 7px;}
 .notaCorr{font-size:12.5px;margin-top:8px;overflow-wrap:anywhere;}
 @media print{ #cor{display:none!important;} }
+/* Fotos y comentario de la medición (22/12/2026, pedido de Christian) */
+#btnFot:disabled{opacity:.5;cursor:default;}
+#fotV{position:fixed;inset:0;background:#F1F6F4;z-index:82;display:none;flex-direction:column;color:#1F2937;}
+#fotV .ctop{background:var(--petrol);color:#fff;display:flex;gap:10px;align-items:center;padding:10px 16px;}
+#fotV .ctop .t{flex:1;min-width:0;font-weight:800;font-size:15px;}
+#fotV .ctop button,#fotL button,#fotL a{font-family:inherit;font-size:13px;font-weight:800;border-radius:6px;padding:9px 14px;cursor:pointer;border:1px solid #CBD5D1;background:#fff;color:#1F2937;text-decoration:none;}
+#fotC{flex:1;overflow:auto;padding:16px;}
+#fotC .fcom{background:#fff;border:1px solid #DCE5E2;border-radius:10px;padding:14px 16px;margin-bottom:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45;}
+#fotC .fcom b{display:block;color:#0F7A5A;margin-bottom:4px;}
+#fotC .fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+#fotC .fu{background:#fff;border:1px solid #DCE5E2;border-radius:10px;overflow:hidden;}
+#fotC .fu img{display:block;width:100%;height:240px;object-fit:cover;cursor:zoom-in;background:#E6EEEB;}
+#fotC .fu div{padding:9px 12px;font-size:13.5px;overflow-wrap:anywhere;}
+@media(max-width:700px){#fotC .fg{grid-template-columns:1fr 1fr;gap:10px;}#fotC .fu img{height:160px;}}
+#fotL{position:fixed;inset:0;z-index:84;background:#0A1C19;display:none;flex-direction:column;}
+#fotL .lb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px;}
+#fotL .lm{flex:1;min-height:0;overflow:auto;display:flex;}
+#fotW{margin:auto;flex:none;position:relative;overflow:hidden;}
+#fotW img{position:absolute;left:50%;top:50%;max-width:none;}
+#fotL .lp{color:#fff;text-align:center;font-size:14px;padding:8px 14px 14px;overflow-wrap:anywhere;}
+@media print{ #fotV,#fotL{display:none!important;} }
 #det .cuerpo{padding:16px 18px 50px;}
 .cab{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 16px;font-size:12.5px;}
 .cab div span{color:var(--stone);}
@@ -991,6 +1012,16 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
   </div>
 </div></div>
 
+<div id="fotV" role="dialog" aria-modal="true">
+  <div class="ctop"><div class="t" id="fotT">Fotos y comentario</div><button type="button" onclick="cerrarFotos()">✕ Cerrar</button></div>
+  <div id="fotC"></div>
+</div>
+<div id="fotL" role="dialog" aria-modal="true">
+  <div class="lb"><button type="button" id="fotAnt" onclick="fotIr(-1)">‹ Anterior</button><button type="button" id="fotSig" onclick="fotIr(1)">Siguiente ›</button>
+    <button type="button" id="fotZ" onclick="fotZoom()">Ampliar</button><button type="button" onclick="fotGirar()">Girar</button><a id="fotB" href="#">Descargar</a><button type="button" onclick="fotLCerrar()">✕ Cerrar</button></div>
+  <div class="lm" id="fotM"><div id="fotW"><img id="fotI" alt="Foto de la prenda" onload="fotAjuste()"></div></div><div class="lp" id="fotP"></div>
+</div>
+
 <div id="cor" role="dialog" aria-modal="true">
   <div class="ctop"><div class="t" id="corTit">Corregir</div>
     <button type="button" class="si" id="corGua" onclick="guardarCorregir()">Guardar corrección</button>
@@ -1013,6 +1044,7 @@ td.dif.mal::before,td.vs small.mal::before{background-image:url("data:image/svg+
 <div id="det"><div class="top">
     <div><div class="t" id="dTit">—</div><div class="s" id="dSub">—</div></div>
     <div class="btns">
+      <button class="alt" id="btnFot" onclick="verFotos()" style="display:none;">Fotos y comentario</button>
       <button class="alt" id="btnVs" onclick="verComparativo(VS_ID)" style="display:none;">Antes vs después</button>
       <button class="alt" id="btnFigura" onclick="abrirDibujo()" style="display:none;">Ver figura</button>
       <button class="alt" id="btnFicha" onclick="verFicha()" style="display:none;">Ver ficha</button>
@@ -1436,7 +1468,7 @@ function verComparativo(id){
   document.getElementById('btnFicha').style.display='none';
   document.getElementById('btnFigura').style.display='none';
   document.getElementById('btnVs').style.display='none';
-  DET_MED=null; botonEliminar(); verPermisoCorregir();
+  DET_MED=null; botonEliminar(); verPermisoCorregir(); botonFotos();
   document.getElementById('dCuerpo').innerHTML='<div class="cargando">Buscando la otra prueba…</div>';
   document.getElementById('det').style.display='block';
   window.scrollTo(0,0);
@@ -1591,6 +1623,7 @@ function fechaLarga(iso){
 
 /* ---------- detalle en formato de hoja de medidas ---------- */
 function verDetalle(id){
+  document.getElementById('btnFot').style.display='none';
   document.getElementById('dTit').textContent='Cargando…';
   document.getElementById('dSub').textContent='';
   document.getElementById('dCuerpo').innerHTML='<div class="cargando">Cargando la hoja…</div>';
@@ -1679,7 +1712,7 @@ function abrirCorregir(){
     '<label>Color<input id="corCol" maxlength="80" list="corCols" autocomplete="off" value="'+attrTxt(m.color||'')+'"><datalist id="corCols">'+cols.map(function(c){ return '<option value="'+attrTxt(c)+'">'; }).join('')+'</datalist></label>'+
     '<label>Resultado<select id="corRes">'+['APROBADO','RECHAZADO'].map(function(x){ return '<option'+(x===m.resultado?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label></div>'+
     '<label>Motivo de la corrección (obligatorio)<textarea id="corMot" rows="2" maxlength="500"></textarea></label>'+
-    (esVapor(m)?'<label style="margin-top:8px;">Comentario de la prueba de vapor<textarea id="corObs" rows="2" maxlength="1000">'+escTxt(m.obs||'')+'</textarea></label>':'');
+    '<label style="margin-top:8px;">Comentario<textarea id="corObs" rows="2" maxlength="1000">'+escTxt(m.obs||'')+'</textarea></label>';
   var desc={}, ord=[], porT={};
   ((m.espec&&m.espec.puntos)||[]).forEach(function(p){ desc[p.cod]=p.desc||''; ord.push(p.cod); });
   (m.detalle||[]).forEach(function(d,i){ (porT[d.talla]=porT[d.talla]||[]).push(i); if(ord.indexOf(d.cod)<0) ord.push(d.cod); });
@@ -1766,6 +1799,72 @@ function guardarCorregir(){
     cerrarCorregir(true); verDetalle(id); buscar();
   });
 }
+/* ---------- Fotos y comentario (22/12/2026, pedido de Christian) ----------
+   Botón arriba de la hoja abierta: lo que la auditora escribió y fotografió al medir. Las fotos se leen al abrir
+   la ventana (`fichas_medicion_fotos`), con enlaces que vencen en 6 horas. */
+var FOT={ l:[], i:0, g:0, z:false };
+function botonFotos(){
+  var b=document.getElementById('btnFot'), m=DET_MED;
+  if(!m){ b.style.display='none'; return; }
+  var n=+m.nFotos||0, c=!!String(m.obs||'').trim();
+  b.disabled=!n && !c;
+  b.textContent=(n||c) ? 'Fotos y comentario'+(n?' ('+n+')':'') : 'Sin fotos ni comentario';
+  b.style.display='inline-block';
+}
+function verFotos(){
+  var m=DET_MED; if(!m) return;
+  var c=String(m.obs||'').trim(), n=+m.nFotos||0, caja=document.getElementById('fotC');
+  document.getElementById('fotT').textContent='Fotos y comentario · '+m.estilo+(m.grupo?' · '+m.grupo:'')+(m.color?' · '+m.color:'');
+  caja.innerHTML='<div class="fcom"><b>Comentario</b>'+(c?escTxt(c):'Sin comentario')+'</div><div id="fotG">'+(n?'<div class="cargando">Cargando fotos…</div>':'<div class="vacio">Sin fotos</div>')+'</div>';
+  document.getElementById('fotV').style.display='flex'; caja.scrollTop=0; FOT.l=[];
+  if(!n) return;
+  function falla(){ if(DET_MED===m) document.getElementById('fotG').innerHTML='<div class="vacio">No se pudieron cargar las fotos. <button type="button" onclick="verFotos()">Reintentar</button></div>'; }
+  sbRpc('fichas_medicion_fotos', {p_id:m.id}, function(err, r){
+    if(DET_MED!==m) return;
+    if(err || !r || !r.ok){ falla(); return; }
+    var fs=r.fotos||[];
+    (window.LIVES_SESION ? window.LIVES_SESION.llave() : Promise.resolve(null)).then(function(tk){
+      return fetch(SB_URL+'/storage/v1/object/sign/'+r.bucket, { method:'POST',
+        headers:{ apikey:SB_KEY, Authorization:'Bearer '+(tk||SB_KEY), 'Content-Type':'application/json' },
+        body:JSON.stringify({ expiresIn:21600, paths:fs.map(function(f){ return f.ruta; }) }) });
+    }).then(function(x){ if(!x.ok) throw new Error('HTTP '+x.status); return x.json(); }).then(function(d){
+      if(DET_MED!==m) return;
+      var u={}; (d||[]).forEach(function(x){ if(x && x.signedURL) u[x.path]=SB_URL+'/storage/v1'+x.signedURL; });
+      FOT.l=fs.map(function(f,i){ return { url:u[f.ruta]||'', nota:f.nota||'', nom:m.estilo+'_'+(m.grupo||'')+'_foto_'+(i+1)+'.jpg' }; }).filter(function(f){ return f.url; });
+      if(!FOT.l.length){ falla(); return; }
+      document.getElementById('fotG').innerHTML='<div class="fg">'+FOT.l.map(function(f,i){
+        return '<div class="fu"><img loading="lazy" alt="Foto '+(i+1)+'" src="'+attrTxt(f.url)+'" onclick="fotAbrir('+i+')"><div><b>Foto '+(i+1)+'</b>'+(f.nota?' · '+escTxt(f.nota):'')+'</div></div>'; }).join('')+'</div>';
+    }).catch(falla);
+  });
+}
+function cerrarFotos(){ fotLCerrar(); document.getElementById('fotV').style.display='none'; document.getElementById('fotC').innerHTML=''; }
+function fotAbrir(i){
+  var f=FOT.l[i]; if(!f) return; FOT.i=i; FOT.g=0; FOT.z=false;
+  var im=document.getElementById('fotI'); im.src=f.url;
+  document.getElementById('fotZ').textContent='Ampliar';
+  document.getElementById('fotP').textContent='Foto '+(i+1)+' de '+FOT.l.length+(f.nota?' · '+f.nota:'');
+  document.getElementById('fotB').href=f.url+'&download='+encodeURIComponent(f.nom);
+  document.getElementById('fotAnt').disabled=i===0; document.getElementById('fotSig').disabled=i===FOT.l.length-1;
+  document.getElementById('fotL').style.display='flex'; fotAjuste();
+}
+function fotIr(d){ if(FOT.l[FOT.i+d]) fotAbrir(FOT.i+d); }
+function fotAjuste(){   /* el marco toma el tamaño de la foto ya girada: así no se corta y ampliada se puede recorrer */
+  var im=document.getElementById('fotI'), c=document.getElementById('fotM'), w=document.getElementById('fotW');
+  var nw=im.naturalWidth, nh=im.naturalHeight; if(!nw) return;
+  var v=FOT.g%180!==0, e=Math.min(c.clientWidth/(v?nh:nw), c.clientHeight/(v?nw:nh))*(FOT.z?2.2:1);
+  im.style.width=nw*e+'px'; im.style.height=nh*e+'px';
+  w.style.width=(v?nh:nw)*e+'px'; w.style.height=(v?nw:nh)*e+'px';
+  im.style.transform='translate(-50%,-50%) rotate('+FOT.g+'deg)';
+}
+window.addEventListener('resize',function(){ if(document.getElementById('fotL').style.display==='flex') fotAjuste(); });
+function fotGirar(){ FOT.g=(FOT.g+90)%360; fotAjuste(); }
+function fotZoom(){ FOT.z=!FOT.z; document.getElementById('fotZ').textContent=FOT.z?'Reducir':'Ampliar'; fotAjuste(); }
+function fotLCerrar(){ document.getElementById('fotL').style.display='none'; document.getElementById('fotI').removeAttribute('src'); }
+document.addEventListener('keydown',function(e){
+  var l=document.getElementById('fotL').style.display==='flex';
+  if(e.key==='Escape'){ if(l) fotLCerrar(); else if(document.getElementById('fotV').style.display==='flex') cerrarFotos(); }
+  else if(l && e.key==='ArrowLeft') fotIr(-1); else if(l && e.key==='ArrowRight') fotIr(1);
+});
 function notaCorr(m){
   return m.corregida ? '<div class="notaCorr"><span class="mCorr">Corregida</span> por '+escTxt(m.corrPor)+' · '+escTxt(m.corrFecha)+' · Motivo: '+escTxt(m.corrMotivo)+'</div>' : '';
 }
@@ -1787,7 +1886,7 @@ function cerrarPun(){
 }
 document.addEventListener('keydown',function(e){ if(e.key==='Escape' && document.getElementById('pun').style.display==='flex') cerrarPun(); });
 function cerrarDet(){
-  DET_MED=null; botonEliminar(); verPermisoCorregir();
+  DET_MED=null; botonEliminar(); verPermisoCorregir(); botonFotos();
   document.getElementById('det').style.display='none';
   /* abierta desde el dashboard (dentro de su ventana): al cerrar la hoja se avisa al dashboard para que cierre la ventana */
   if(paramDe('hoja') && window.parent!==window){ try{ window.parent.postMessage({tipo:'lives-medidas-cerrar-hoja'}, location.origin); }catch(e){} }
@@ -1806,7 +1905,7 @@ function pintarDetalle(m){
      separados, cada uno con su hoja; el botón sale solo DENTRO de la hoja de una prueba de vapor que
      tiene pareja, sea la de antes o la de después. La pareja se busca entre todas las del estilo. */
   VS_ID=''; VS_EST=m.estilo||'';
-  DET_MED=m; botonEliminar(); verPermisoEliminar(); verPermisoCorregir();
+  DET_MED=m; botonEliminar(); verPermisoEliminar(); verPermisoCorregir(); botonFotos();
   document.getElementById('btnVs').style.display='none';
   if(esVapor(m)){
     var idH=m.id;
@@ -1827,9 +1926,6 @@ function pintarDetalle(m){
     espDe[p.cod]=p.vals;
   });
 
-  var hObs = (esVapor(m) && String(m.obs||'').trim())
-    ? '<div class="panel pTabla"><div class="pt">Comentario de la prueba de vapor</div>'+
-      '<div style="white-space:pre-wrap;font-size:14px;line-height:1.45;">'+escTxt(m.obs)+'</div></div>' : '';
   /* Resumen (30/11/2026, pedido de Christian): medidas realizadas y cuántas fuera de tolerancia, con su % sobre lo medido
      (los puntos no medidos no cuentan). */
   var nMed=(m.detalle||[]).length, nFue=(m.detalle||[]).filter(function(d){ return !d.ok; }).length;
@@ -1851,7 +1947,7 @@ function pintarDetalle(m){
 
   if(!tallas.length){
     PAPEL_ARMAR=null; pagHoja(false);
-    h+='<div class="vacio">Esta auditoría no tiene medidas registradas.</div>'+hObs;
+    h+='<div class="vacio">Esta auditoría no tiene medidas registradas.</div>';
     document.getElementById('dCuerpo').innerHTML=h;
     return;
   }
@@ -1985,7 +2081,6 @@ function pintarDetalle(m){
   });
   h+='<div class="leyenda">'+leyTxt+'<span class="soloweb"> Pasa el cursor sobre un valor para ver la medida real.</span></div>';
   h+='</div>';
-  h+=hObs;
 
   document.getElementById('dCuerpo').innerHTML=h;
   var subTxt='Estilo '+m.estilo+'  ·  '+(m.grupo||'')+'  ·  '+(m.cliente||'')+'  ·  '+
@@ -2003,7 +2098,7 @@ function pintarDetalle(m){
     dato('Combo de ficha',m.combo||'—')+datoOc(m)+dato('Etapa',etapaTxt(m))+dato('Versión de ficha',m.version||'—')+
     dato('Auditora',m.auditora)+dato('Taller',m.taller)+dato('Fecha',m.fecha)+dato('Resultado',m.resultado)+
     dato('Medidas realizadas',nMed)+dato('Fuera de tolerancia',txFue)+(m.corregida?dato('Corregida',escTxt(m.corrFecha+' · '+m.corrPor+' · '+m.corrMotivo)):'');
-  var obsTxt = (esVapor(m) && String(m.obs||'').trim()) ? '<div class="pObs"><b>Comentario de la prueba de vapor</b>'+escTxt(m.obs)+'</div>' : '';
+  var obsTxt = String(m.obs||'').trim() ? '<div class="pObs"><b>Comentario</b>'+escTxt(m.obs)+'</div>' : '';
   PAPEL_ARMAR=function(){
     var cont=document.getElementById('dCuerpo'); if(!cont) return;
     var viejo=cont.querySelector('.vPapel'); if(viejo) viejo.parentNode.removeChild(viejo);
@@ -2352,7 +2447,7 @@ arrancar();
   document.addEventListener('selectstart',function(e){ if(el && mov) e.preventDefault(); });
   document.addEventListener('click',function(e){ if(mov){ e.stopPropagation(); e.preventDefault(); mov=false; } },true);   /* arrastrar no es tocar */
 })();</script>
-<script>window.LS_BOT={pagina:/[?&]hoja=1/.test(location.search)?'':'FIC-B-MR',llave:'sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ',botones:{"FIC-M-PUNT": ".btnPunt", "FIC-M-VS": "#btnVs", "FIC-M-IMP": "button[onclick=\"imprimir()\"]"}};</script>
+<script>window.LS_BOT={pagina:/[?&]hoja=1/.test(location.search)?'':'FIC-B-MR',llave:'sb_publishable_1g-n6UT70EUlNAo8Lyc04w_jKR4LpXZ',botones:{"FIC-M-FOT": "#btnFot", "FIC-M-PUNT": ".btnPunt", "FIC-M-VS": "#btnVs", "FIC-M-IMP": "button[onclick=\"imprimir()\"]"}};</script>
 <!-- ===== lives-botones v1 · 2026-12-02 · control de botones por persona (bot_api). La pantalla declara window.LS_BOT = {pagina, botones:{CODIGO:selector}}.
      Esconde lo apagado y anota el uso. Si la base no responde, todo se ve. No reemplaza los permisos de guardar. ===== -->
 <script id="lsBotJs">(function(){
