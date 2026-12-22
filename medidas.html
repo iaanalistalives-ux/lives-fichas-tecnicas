@@ -1597,7 +1597,7 @@ function revisarAuditora(){
   jsonp('accion=quien&usuario='+encodeURIComponent(u), function(r){
     if(!r || !r.ok) return;
     if(!r.mide){
-      avisoQuien('<b>'+u+'</b> no figura como auditora activa en el catálogo de personal. '+
+      avisoQuien('<b>'+u+'</b> no tiene permiso para medir. '+
                  'Puedes revisar la ficha, pero <b>no se podrá guardar</b>. Avisa a Calidad.');
     }
   });

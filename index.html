@@ -748,6 +748,7 @@ body{margin:0;background:var(--warm-light);color:#333;font-family:Calibri,Arial,
 .cbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
 .cbtns .medir{background:#B45309;}
 .cbtns .medir:hover{background:#92400E;}
+ html.lsSinMedir .cbtns .medir,html.lsSinMedir .cbtns .medirNo{display:none!important}
 .viejas{margin-top:10px;padding-top:10px;border-top:1px dashed var(--warm);}
 .viejas .tg{font-size:12px;color:var(--stone);cursor:pointer;font-weight:700;}
 .viejas .lista{display:none;margin-top:8px;}
@@ -1561,7 +1562,7 @@ function tarjeta(lista,i){
     h+= lista
       ? '<button class="btn medir" onclick="medir(\''+esc(base)+'\',\''+esc(tipoMedir)+'\',\''+
         esc(d.grupo)+'\',\''+esc(d.cliente)+'\',\''+esc(d.archivo)+'\',\''+esc(d.version)+'\')">Medir</button>'
-      : '<button class="btn ghost" disabled title="Tabla de medidas aún no disponible">Medir</button>';
+      : '<button class="btn ghost medirNo" disabled title="Tabla de medidas aún no disponible">Medir</button>';
   }
   h+='</div>';
   if(lista.length>1){
@@ -1825,6 +1826,8 @@ function irTablas(){
 /* Botón «+ Subir fichas» (03/12/2026): sale solo si la base da el permiso (fichas_puede_subir). Al cerrar se vuelve a leer. */
 window.lsSubirFin=function(){ refrescar(); };
 sbRpc('fichas_puede_subir', {}, function(err, si){ document.documentElement.classList.toggle('lsSubSi', !err && si===true); });
+/* Botón «Medir» (22/12/2026, Fi23): solo para quien tiene el permiso «Medir». Si la consulta falla, el botón queda: la base igual rechaza. */
+sbRpc('fichas_puede_medir', { p_usuario:yoU() }, function(err, si){ document.documentElement.classList.toggle('lsSinMedir', !err && si===false); });
 
 /* ============================================================
    VER FICHA — se abre directamente en el visor de Drive,
