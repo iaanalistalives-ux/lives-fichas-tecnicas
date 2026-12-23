@@ -2287,27 +2287,61 @@ function pdfjsListo(cb){
   s.onerror=function(){ cb(false); };
   document.body.appendChild(s);
 }
+/* Hojas del dibujo sin el título "TOMA DE MEDIDAS" (23/12/2026): casi la mitad de las fichas técnicas
+   le ponen otro título ("MEDIDAS DE PRENDA TERMINADA") o ninguno, y salía el cuadro en vez del dibujo.
+   Se reconocen por sus letras: la hoja trae sueltas al menos un tercio de los códigos de la tabla, y no
+   en columna como el cuadro. La hoja que sigue también cuenta si trae tres códigos nuevos o más
+   (el dibujo que continúa). Solo se usa cuando ninguna hoja lleva el título,
+   o cuando el título está sobre el mismo cuadro.                                                    */
+function marcarDibujos(info, total){
+  var ns=Object.keys(info).map(function(n){ return parseInt(n,10); }).sort(function(a,b){ return a-b; });
+  function esCuadro(h){ var t=Object.keys(h.tabla||{}).length; return t>=5 && t>=Object.keys(h.cods||{}).length*0.5; }
+  var conTitulo=ns.filter(function(n){ return info[n].dibujo; });
+  if(conTitulo.some(function(n){ return !esCuadro(info[n]); })) return;
+  var vistos={}, previa=null;
+  ns.forEach(function(n){
+    var h=info[n], c=Object.keys(h.cods||{});
+    if(c.length<4 || esCuadro(h)) return;
+    var nuevos=c.filter(function(k){ return !vistos[k]; }).length;
+    if(nuevos<3 || !(c.length>=total*0.35 || previa===n-1)) return;
+    h.dibujo=true; h.sinTitulo=true; previa=n;
+    c.forEach(function(k){ vistos[k]=1; });
+    /* se muestra desde debajo del encabezado de la ficha; si no se reconoce, la hoja entera */
+    h.yTitulo=h.yEncabezado; h.yCuadro=null; h.yTextoArriba=null; h.yRotulos=null;
+  });
+  /* el título estaba sobre el cuadro y el dibujo va en otra hoja (24941): el cuadro no sale */
+  if(previa!==null) conTitulo.forEach(function(n){ info[n].dibujo=false; });
+}
 function leerPaginas(cb){
   if(DIB.paginas) return cb(DIB.paginas);
   var pdf=DIB.pdf, total=pdf.numPages, listo=0, info={};
   var codigos={}; DIB_ESPEC.puntos.forEach(function(p){ codigos[String(p.cod).toUpperCase()]=1; });
-  function fin(){ listo++; if(listo===total){ DIB.paginas=info; cb(info); } }
+  function fin(){
+    listo++; if(listo<total) return;
+    marcarDibujos(info, Object.keys(codigos).length);
+    DIB.paginas=info; cb(info);
+  }
   for(var n=1;n<=total;n++){
     (function(n){
       pdf.getPage(n).then(function(pg){
         return pg.getTextContent().then(function(tc){
-          var cods={}, txtPag='', vp=pg.getViewport({scale:1}), yCuadro=null, yTitulo=null, yTextoArriba=null;
+          var cods={}, txtPag='', vp=pg.getViewport({scale:1}), yCuadro=null, yTitulo=null, yTextoArriba=null, yEnc=null, marcas=[];
           tc.items.forEach(function(it){
             var t=String(it.str||'').trim(); txtPag+=' '+t;
             var y=vp.height-it.transform[5];
-            if(codigos[t.toUpperCase()]){ cods[t.toUpperCase()]=1; if(yCuadro===null||y>yCuadro) yCuadro=y; }
+            if(codigos[t.toUpperCase()]){ cods[t.toUpperCase()]=1; marcas.push({x:it.transform[4],c:t.toUpperCase()}); if(yCuadro===null||y>yCuadro) yCuadro=y; }
             if(/TOMA\s+DE\s+MEDIDAS/i.test(t) && yTitulo===null) yTitulo=y;
+            if(y<vp.height*0.3 && /^(USUARIO|ESTILO CLIENTE|P[AÁ]G\b)/i.test(t) && (yEnc===null || y>yEnc)) yEnc=y;
             if(t && y<vp.height*0.45 && (yTextoArriba===null||y>yTextoArriba)) yTextoArriba=y;
           });
-          info[n]={ cods:cods, dibujo:/TOMA\s+DE\s+MEDIDAS/i.test(txtPag), yCuadro:yCuadro, yTitulo:yTitulo, yTextoArriba:yTextoArriba, alto:vp.height };
+          /* el cuadro: donde más códigos quedan alineados uno debajo del otro (tres o más) */
+          var col=[], tabla={};
+          marcas.forEach(function(a){ var g=marcas.filter(function(m){ return Math.abs(m.x-a.x)<=8; }); if(g.length>col.length) col=g; });
+          if(col.length>=3) col.forEach(function(m){ tabla[m.c]=1; });
+          info[n]={ cods:cods, tabla:tabla, yEncabezado:yEnc, dibujo:/TOMA\s+DE\s+MEDIDAS/i.test(txtPag), yCuadro:yCuadro, yTitulo:yTitulo, yTextoArriba:yTextoArriba, alto:vp.height };
           fin();
         });
-      }).catch(function(){ info[n]={cods:{},dibujo:false}; fin(); });
+      }).catch(function(){ info[n]={cods:{},tabla:{},dibujo:false}; fin(); });
     })(n);
   }
   if(!total) cb(info);
